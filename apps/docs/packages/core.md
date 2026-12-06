@@ -105,7 +105,7 @@ These helpers are SDK plumbing only — the bytes placed on the wire are identic
 - **`Capability`** / **`ALL_CAPABILITIES`** — the human-readable capability strings
   (`relay:read`, `relay:write`, `sign:event`, `sign:nip44`, `state:read`, …).
 - **`PROTOCOL_VERSION`** (`'4.0.0'`), **`SHELL_BRIDGE_URI`** (`'napplet://shell'`),
-  **`REPLAY_WINDOW_SECONDS`** (`30`), and the legacy **`TOPICS`** routing constants.
+  **`REPLAY_WINDOW_SECONDS`** (`30`), and **`TOPICS`**, the stable napplet convention topics (`napplet:note/open`, `napplet:profile/open`, `napplet:dm/open`).
 
 ### Convention boundaries
 
