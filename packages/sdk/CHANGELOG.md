@@ -1,5 +1,15 @@
 # @napplet/sdk
 
+## 0.39.1
+
+### Patch Changes
+
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+  - @napplet/core@0.46.0
+  - @napplet/nap@0.45.1
+
 ## 0.39.0
 
 ### Minor Changes

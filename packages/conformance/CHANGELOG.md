@@ -1,5 +1,13 @@
 # @napplet/conformance
 
+## 0.32.1
+
+### Patch Changes
+
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+  - @napplet/core@0.46.0
+
 ## 0.32.0
 
 ### Minor Changes

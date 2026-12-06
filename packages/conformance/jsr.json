@@ -1,10 +1,10 @@
 {
   "name": "@napplet/conformance",
-  "version": "0.32.0",
+  "version": "0.32.1",
   "license": "MIT",
   "exports": "./src/index.ts",
   "imports": {
-    "@napplet/core": "jsr:@napplet/core@^0.45.0"
+    "@napplet/core": "jsr:@napplet/core@^0.46.0"
   },
   "publish": {
     "include": [
