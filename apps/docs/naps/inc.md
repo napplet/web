@@ -42,7 +42,7 @@ The runtime authorizes a channel once, on open, and never re-authorizes individu
 
 The binding keeps an inbound handle until an `onOpened` handler takes it, keeps channel events until an `on` handler is attached, and replays the terminal close record to a late `onClosed` handler. Runtimes may bound those buffers, message rates, and payload sizes, but limits apply per channel: when a limit stops delivery on a channel, the runtime closes that channel and both endpoints get `inc.channel.closed` with a `reason`. Nothing is dropped silently. `channel.broadcast(payload)` either delivers to or closes each open peer channel individually, so closing one doesn't close the others.
 
-The `@napplet/nap/inc` binding holds up to 100 unclaimed inbound handles and 100 unclaimed events per channel. Past either limit it closes the affected channel with the reason `buffer overflow`.
+The `@napplet/nap/inc` binding holds up to 100 unclaimed inbound handles and 100 unclaimed events per channel. Past either limit it closes the affected channel: the local handle gets the reason `buffer overflow`, and the shell reports the closure to the peer with its own reason.
 
 ## Payloads
 
