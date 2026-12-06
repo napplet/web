@@ -157,12 +157,13 @@ function retainOpened(handle: ChannelHandle): void {
     for (const callback of openedHandlers) callback(handle);
     return;
   }
+  // NAP-INC Channel management: limits apply per channel, and a limit that
+  // prevents delivery closes that channel with a reason. The arriving handle is
+  // the one that cannot be retained, so it closes; retained channels stay open.
   if (retainedOpened.length >= MAX_RETAINED_OPENED) {
-    const overflowed = retainedOpened.shift();
-    if (overflowed) {
-      const state = channels.get(overflowed.id);
-      if (state) closeState(state, 'buffer overflow', true);
-    }
+    const state = channels.get(handle.id);
+    if (state) closeState(state, 'buffer overflow', true);
+    return;
   }
   retainedOpened.push(handle);
 }
@@ -308,6 +309,7 @@ function handleChannelEvent(msg: IncChannelEventMessage): void {
     return;
   }
   if (state.events.length >= MAX_RETAINED_EVENTS) {
+    // Per-channel limit: close this channel with a reason rather than drop.
     closeState(state, 'buffer overflow', true);
     return;
   }

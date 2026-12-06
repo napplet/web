@@ -7,16 +7,22 @@
 /**
  * @napplet/nap/inc -- Inter-napplet communication message types for the JSON envelope wire protocol.
  *
- * Defines 14 message types for two INC modes:
+ * Defines 15 message types for two INC modes:
  *
  * ## Topic Pub/Sub (Dispatch Mode)
- * Fire-and-forget messaging with per-message ACL checks.
+ * Fire-and-forget publish/subscribe; the shell MAY apply ACL policy to emits
+ * and subscriptions.
  * - emit (no id -- fire-and-forget), subscribe, subscribe.result, unsubscribe, event
  *
  * ## Channel Mode
- * Point-to-point channels with ACL checked at open time only.
- * - channel.open, channel.open.result, channel.emit, channel.event,
- *   channel.broadcast, channel.list, channel.list.result, channel.close, channel.closed
+ * Point-to-point channels authorized once, on open; individual channel
+ * messages are never re-authorized.
+ * - channel.open, channel.open.result, channel.opened, channel.emit,
+ *   channel.event, channel.broadcast, channel.list, channel.list.result,
+ *   channel.close, channel.closed
+ *
+ * Payloads are opaque to the runtime: it neither routes nor authorizes on
+ * them. Receivers validate payload content.
  *
  * All types form a discriminated union on the `type` field.
  */
@@ -38,7 +44,7 @@ export interface IncMessage extends NappletMessage {
 /**
  * Emit a fire-and-forget message on a topic.
  * No `id` field -- this is fire-and-forget with no response.
- * ACL is checked per-message by the shell.
+ * The shell MAY reject emits that violate its ACL policy.
  *
  * @example
  * ```ts
@@ -168,7 +174,9 @@ export interface IncChannelEventMessage extends IncMessage {
 }
 
 /**
- * Broadcast a message to all open channels.
+ * Broadcast a message to every open channel peer. Per peer channel the runtime
+ * either delivers the payload or closes that channel with a reason; broadcast
+ * is not atomic.
  */
 export interface IncChannelBroadcastMessage extends IncMessage {
   type: 'inc.channel.broadcast';

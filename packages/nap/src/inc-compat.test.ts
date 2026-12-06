@@ -299,3 +299,64 @@ describe('INC symmetric channels', () => {
     }]);
   });
 });
+
+// NAP-INC Channel management (napplet/naps 005a70f): limits apply per channel;
+// a limit that prevents delivery closes that channel with a reason and never
+// silently drops a handle or message.
+describe('INC per-channel limits', () => {
+  function channelEvent(channelId: string, sequence: number): void {
+    handleIncMessage({ type: 'inc.channel.event', channelId, sender: 'peer', payload: { sequence } });
+  }
+
+  it('closes only the overflowing channel when its unclaimed event buffer is full', () => {
+    handleIncMessage({ type: 'inc.channel.opened', channelId: 'busy', peer: 'peer' });
+    handleIncMessage({ type: 'inc.channel.opened', channelId: 'quiet', peer: 'peer' });
+    const handles = new Map<string, Parameters<Parameters<typeof onOpened>[0]>[0]>();
+    onOpened((handle) => handles.set(handle.id, handle));
+
+    for (let sequence = 0; sequence <= 100; sequence++) channelEvent('busy', sequence);
+    channelEvent('quiet', 0);
+
+    expect(shell.sent.filter((m) => m.type === 'inc.channel.close')).toEqual([
+      { type: 'inc.channel.close', channelId: 'busy' },
+    ]);
+
+    const busyClosed: unknown[] = [];
+    handles.get('busy')!.onClosed((event) => busyClosed.push(event));
+    expect(busyClosed).toEqual([{ channelId: 'busy', reason: 'buffer overflow' }]);
+
+    const quietEvents: unknown[] = [];
+    const quietClosed: unknown[] = [];
+    handles.get('quiet')!.on((event) => quietEvents.push(event));
+    handles.get('quiet')!.onClosed((event) => quietClosed.push(event));
+    expect(quietEvents).toEqual([{ channelId: 'quiet', sender: 'peer', payload: { sequence: 0 } }]);
+    expect(quietClosed).toEqual([]);
+  });
+
+  it('closes the arriving channel, not a retained one, when unclaimed handles are full', () => {
+    for (let index = 0; index < 100; index++) {
+      handleIncMessage({ type: 'inc.channel.opened', channelId: `retained-${index}`, peer: 'peer' });
+    }
+    handleIncMessage({ type: 'inc.channel.opened', channelId: 'arriving', peer: 'peer' });
+
+    expect(shell.sent.filter((m) => m.type === 'inc.channel.close')).toEqual([
+      { type: 'inc.channel.close', channelId: 'arriving' },
+    ]);
+
+    const delivered: string[] = [];
+    onOpened((handle) => delivered.push(handle.id));
+    expect(delivered).toHaveLength(100);
+    expect(delivered[0]).toBe('retained-0');
+    expect(delivered).not.toContain('arriving');
+  });
+
+  it('delivers retained events in order when the handler attaches below the limit', () => {
+    handleIncMessage({ type: 'inc.channel.opened', channelId: 'steady', peer: 'peer' });
+    for (let sequence = 0; sequence < 100; sequence++) channelEvent('steady', sequence);
+    const events: number[] = [];
+    onOpened((handle) => handle.on((event) => events.push((event.payload as { sequence: number }).sequence)));
+
+    expect(events).toEqual(Array.from({ length: 100 }, (_, index) => index));
+    expect(shell.sent.some((m) => m.type === 'inc.channel.close')).toBe(false);
+  });
+});
