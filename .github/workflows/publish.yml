@@ -18,6 +18,10 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      # npm trusted publishing (OIDC): no npm token is stored anywhere. Each
+      # published package lists napplet/web + publish.yml as its trusted
+      # publisher on npmjs.com.
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -25,7 +29,10 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-          registry-url: 'https://registry.npmjs.org'
+          # No registry-url: setup-node would write an .npmrc with a placeholder
+          # NODE_AUTH_TOKEN, and npm prefers that token over the OIDC exchange.
+      # Trusted publishing needs npm >= 11.5.1; pnpm publish hands the upload to it.
+      - run: npm install -g npm@11
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.5
@@ -39,8 +46,8 @@ jobs:
           publish: pnpm publish-packages
         env:
           GITHUB_TOKEN: ${{ secrets.CHANGESETS_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # No NPM_TOKEN: with it unset and id-token available, changesets/action
+          # leaves ~/.npmrc alone and npm authenticates through OIDC.
 
       # Cut a GitHub Release per package whose version is now live on npm.
       # Runs only when the publish step above succeeded (default `if: success()`),
