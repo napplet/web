@@ -345,16 +345,14 @@ interface EventTemplate {
 
 ### Topic Constants
 
-The `TOPICS` object contains string constants for INC topic-based routing. Its archetype-open entries use the current advisory convention names; topic strings are passed directly in `inc.emit` and `inc.subscribe` payloads.
+The `TOPICS` object holds the stable napplet convention topics for INC. Topic strings are passed directly in `inc.emit` and `inc.subscribe` payloads. NAP-INC carries napplet-to-napplet messages only, so there are no shell command topics.
 
 ```ts
 import { TOPICS } from '@napplet/core';
 
-TOPICS.NOTE_OPEN                // 'napplet:note/open'
-TOPICS.PROFILE_OPEN             // 'napplet:profile/open'
-TOPICS.DM_OPEN                  // 'napplet:dm/open'
-TOPICS.WM_FOCUSED_WINDOW_CHANGED // 'wm:focused-window-changed'
-// ... see source for full list
+TOPICS.NOTE_OPEN    // 'napplet:note/open'
+TOPICS.PROFILE_OPEN // 'napplet:profile/open'
+TOPICS.DM_OPEN      // 'napplet:dm/open'
 ```
 
 Convention topic strings are opaque and route only when the sender and subscriber use the same string. They do not define a payload schema, Nostr event kind, query, wildcard, prefix, or canonicalization rule; receivers validate any local payload choice themselves.

@@ -16,15 +16,20 @@ import type {
 
 describe('@napplet/core exports', () => {
   describe('TOPICS', () => {
-    it('exports TOPICS object with shell command keys', () => {
-      expect(typeof TOPICS).toBe('object');
-      expect(TOPICS).not.toBeNull();
-      const topicValues = Object.values(TOPICS);
-      expect(topicValues.length).toBeGreaterThan(0);
+    it('exports only stable napplet convention topics', () => {
+      expect(TOPICS).toEqual({
+        NOTE_OPEN: 'napplet:note/open',
+        PROFILE_OPEN: 'napplet:profile/open',
+        DM_OPEN: 'napplet:dm/open',
+      });
     });
 
-    it('includes stream topics', () => {
-      expect(TOPICS.STREAM_CHANNEL_SWITCH).toBe('stream:channel-switch');
+    // NAP-INC (napplet/naps 005a70f) retired shell-consumed topics: the runtime
+    // routes every topic to subscribers and never answers one itself.
+    it('carries no shell command topics', () => {
+      for (const topic of Object.values(TOPICS)) {
+        expect(topic).toMatch(/^napplet:[^/?#]+\/[^/?#]+$/);
+      }
     });
   });
 
