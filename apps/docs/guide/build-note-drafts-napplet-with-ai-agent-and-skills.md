@@ -13,10 +13,10 @@ Protocol references the agent must defer to:
   manifest and artifact-hash model
 - [NAPs](https://github.com/napplet/naps), the capability-domain specs for
   `identity`, `storage`, and `outbox`
-- [NAP-INC PR #89 at `4593ce9`](https://github.com/napplet/naps/pull/89/commits/4593ce9e301ce098fd3dad64206fcd6f144fa7af),
+- [NAP-INC](https://github.com/napplet/naps/blob/master/naps/NAP-INC.md),
   [governance/web PR #90 at `896c32c`](https://github.com/napplet/naps/pull/90/commits/896c32c92deee68dc4d10fc1132b62df20cccb6f),
   and [NAP-INTENT](https://github.com/napplet/naps/blob/master/naps/NAP-INTENT.md),
-  the exact draft heads adopted for convention URI and intent semantics
+  the documents that define convention URI and intent semantics
 
 ## 1. Create and initialize the project
 

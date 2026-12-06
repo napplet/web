@@ -169,7 +169,7 @@ Messages are sent as JSON envelope objects (`{ type: 'inc.emit', topic, payload 
 | `channel.list()` | `Promise<ChannelInfo[]>` | List active channel snapshots |
 | `channel.broadcast(payload?)` | `void` | Broadcast to all open channel peers |
 
-This non-normative SDK reference follows [NAP-INC draft PR #89 at its adopted head](https://github.com/napplet/naps/blob/4593ce9e301ce098fd3dad64206fcd6f144fa7af/naps/NAP-INC.md). For outbound INC only, a queried convention URI is runtime shorthand for a stable topic plus a shallow text payload:
+This non-normative SDK reference follows the living [NAP-INC](https://github.com/napplet/naps/blob/master/naps/NAP-INC.md). For outbound INC only, a queried convention URI is runtime shorthand for a stable topic plus a shallow text payload:
 
 ```ts
 inc.emit('napplet:profile/open?pubkey=abc123');

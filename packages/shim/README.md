@@ -484,7 +484,7 @@ Inter-napplet communication between napplets via the shell. Topics are opaque st
 | `channel.list()` | `Promise<ChannelInfo[]>` | List active channel snapshots. |
 | `channel.broadcast(payload?)` | `void` | Broadcast to every open channel peer. |
 
-This non-normative shim reference follows [NAP-INC draft PR #89 at its adopted head](https://github.com/napplet/naps/blob/4593ce9e301ce098fd3dad64206fcd6f144fa7af/naps/NAP-INC.md). The injected runtime preprocesses a queried convention URI only when it is sent through `emit`:
+This non-normative shim reference follows the living [NAP-INC](https://github.com/napplet/naps/blob/master/naps/NAP-INC.md). The injected runtime preprocesses a queried convention URI only when it is sent through `emit`:
 
 ```ts
 window.napplet.inc.emit('napplet:profile/open?pubkey=abc123');
