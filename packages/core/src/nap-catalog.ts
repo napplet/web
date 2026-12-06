@@ -64,10 +64,10 @@ export const NAP_IMPLEMENTATIONS: Readonly<Record<NapDomain, NapImplementationMe
     evidence: ["packages/nap/src/storage/shim.test.ts"],
   },
   inc: {
-    proposal: { url: "https://github.com/napplet/naps/pull/104", status: "merged", checkedAt: "2026-10-31" },
+    proposal: { url: "https://github.com/napplet/naps/pull/162", status: "merged", checkedAt: "2026-12-06" },
     maturity: "supported",
-    rationale: "Topic and channel bindings have compatibility tests and authenticated-endpoint reference-runtime coverage.",
-    evidence: ["packages/nap/src/inc/shim.ts", "packages/conformance-cli/src/browser.test.ts"],
+    rationale: "Topic and channel bindings have compatibility and per-channel limit tests and authenticated-endpoint reference-runtime coverage.",
+    evidence: ["packages/nap/src/inc/shim.ts", "packages/nap/src/inc-compat.test.ts", "packages/conformance-cli/src/browser.test.ts"],
   },
   theme: {
     proposal: { url: "https://github.com/napplet/naps/pull/103", status: "merged", checkedAt: "2026-10-31" },

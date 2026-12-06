@@ -70,13 +70,13 @@
       ]
     },
     "inc": {
-      "url": "https://github.com/napplet/naps/pull/104",
+      "url": "https://github.com/napplet/naps/pull/162",
       "status": "merged",
-      "headRevision": "2578336467bb80fdcd60b250c7159f281f6b9cc9",
+      "headRevision": "4d1b2c417e2afdf2013b98233b61d95d1bcd4aa3",
       "specFiles": [
         {
           "path": "naps/NAP-INC.md",
-          "revision": "685de1a5335fb3b080bf179ec5a53ce971bbbef9"
+          "revision": "aec602aa3102580dfafa942862ba76c085a10cbc"
         }
       ],
       "registryStatuses": [
