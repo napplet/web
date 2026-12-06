@@ -1,5 +1,22 @@
 # @napplet/core
 
+## 0.46.0
+
+### Minor Changes
+
+- 0fc9208: Breaking: `TOPICS` drops the shell command topics (`STREAM_*`,
+  `KEYBINDS_*`, `WM_FOCUSED_WINDOW_CHANGED`). NAP-INC (napplet/naps#162) carries
+  napplet-to-napplet messages only and forbids the runtime consuming a topic
+  itself; no NAP defines those strings. `TOPICS` now holds only the stable
+  convention topics `NOTE_OPEN`, `PROFILE_OPEN` and `DM_OPEN`. Use a
+  domain-specific NAP for anything the shell provides.
+
+### Patch Changes
+
+- 0fc9208: NAP catalog: record the `inc` implementation against NAP-INC as
+  merged in napplet/naps#162 (virtual-relay remnants retired, payload and
+  per-channel limit semantics settled). The wire format is unchanged.
+
 ## 0.45.0
 
 ### Minor Changes

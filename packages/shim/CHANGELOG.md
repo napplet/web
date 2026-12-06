@@ -1,5 +1,18 @@
 # @napplet/shim
 
+## 0.43.1
+
+### Patch Changes
+
+- 0fc9208: The bundled `prelude.global` picks up the INC binding change: a full
+  unclaimed inbound-handle buffer closes the arriving channel instead of
+  evicting the oldest retained one.
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+  - @napplet/core@0.46.0
+  - @napplet/nap@0.45.1
+
 ## 0.43.0
 
 ### Minor Changes

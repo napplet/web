@@ -1,5 +1,18 @@
 # @napplet/conformance-cli
 
+## 0.7.9
+
+### Patch Changes
+
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+- Updated dependencies [0fc9208]
+  - @napplet/core@0.46.0
+  - @napplet/nap@0.45.1
+  - @napplet/shim@0.43.1
+  - @napplet/conformance@0.32.1
+
 ## 0.7.8
 
 ### Patch Changes
