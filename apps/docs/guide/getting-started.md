@@ -16,6 +16,8 @@ irm https://napplet.run/install.ps1 | iex
 
 Each installer downloads the platform binary and verifies it against the release's `SHA256SUMS` before replacing `napplet`. The [`@napplet/cli`](/packages/cli) page documents the JSR/Deno alternative.
 
+Already installed? Run `napplet update` to update the standalone binary or get Deno reinstall instructions.
+
 Run `napplet guide` at any point for the complete command sequence and links to the documentation for each stage.
 
 ## 2. Create the project

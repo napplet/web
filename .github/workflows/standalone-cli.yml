@@ -55,6 +55,8 @@ jobs:
           deno-version: v2.9.5
       - name: Compile release binary
         run: deno task --cwd packages/cli compile:${{ matrix.target }}
+      - name: Exercise updater on this platform
+        run: deno test --node-modules-dir=none --allow-read --allow-write --allow-run --allow-env packages/cli/tests/update_test.ts
       - name: Exercise commands with empty PATH and a fresh cache
         run: deno test --node-modules-dir=none -A packages/cli/tests/standalone_integration_test.ts
         env:
