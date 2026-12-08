@@ -570,6 +570,7 @@ Full decision log in PROJECT.md Key Decisions table. Recent decisions affecting 
 
 | Quick ID | Task | Date | Commit | Artifacts |
 |----------|------|------|--------|-----------|
+| 261208-dpb | Update applesauce to latest v7 (web 7.0 -> 7.1/7.2; CLI relay/signers 5.2 -> 7.2/7.3); 1 pre-existing proxy_test failure | 2026-12-08 | chore/applesauce-v7 | [261208-dpb](./quick/261208-dpb-update-applesauce-deps-to-latest-v7/) |
 | 261206-inc | Chase NAP-INC to napplet/naps 005a70f (#162): per-channel binding limits, docs, catalog, protocol snapshot | 2026-12-06 | feat/chase-nap-inc | [261206-inc](./quick/261206-inc-chase-nap-inc-162/) |
 | 261125-fa5 | archetypes.napplet.run site + relay-scoring indexer with SQLite store; build/types/units pass | 2026-11-25 | feat/archetypes-site | [261125-fa5](./quick/261125-fa5-archetypes-site-and-indexer/) |
 | 261125-mvx | Move the archetypes site and indexer to napplet/archetypes; remove them here | 2026-11-25 | chore/move-archetypes-out | [261125-mvx](./quick/261125-mvx-move-archetypes-to-own-repo/) |
