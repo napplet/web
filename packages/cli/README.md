@@ -278,6 +278,8 @@ The command then prints a `nostrconnect://` QR code and waits for either:
 - a signer to approve the QR flow, or
 - a `bunker://` URL pasted into stdin
 
+For the QR flow, the signer's connect response has to echo the secret from the `nostrconnect://` URI, as NIP-46 asks. A signer that answers with a bare `ack` doesn't pair through the QR code; paste its `bunker://` URL instead.
+
 On success it stores an `nbunksec` in the selected key store, updates `.napplet` `signing.keyReference`, and uses that stored reference for later deploy signing.
 
 Plain interactive `napplet deploy` offers the same NIP-46 flow alongside stored-key and hidden-secret choices when no signer is configured. It prompts for bunker relays before showing the QR code; deploy relays from `.napplet` are not used as the NIP-46 relay default. It stores the paired session under the remote signer pubkey when native key storage is available, writes that pubkey and the selected bunker relays to `.napplet` config, and continues the current deploy. If native key storage is unavailable, the current deploy can still proceed after pairing, but the session is not persisted for later runs.
