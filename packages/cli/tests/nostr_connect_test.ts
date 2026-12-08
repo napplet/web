@@ -1,9 +1,14 @@
 import type { AbstractSimplePool } from "nostr-tools/abstract-pool";
+import { Relay } from "applesauce-relay";
 import { NostrConnectSigner } from "applesauce-signers";
 import { decrypt, encrypt, getConversationKey } from "nostr-tools/nip44";
 import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools/pure";
 import { bytesToHex } from "nostr-tools/utils";
-import { closeNostrConnectPool, ensureNostrConnectPool } from "../src/nostr-connect-pool.ts";
+import {
+  closeNostrConnectPool,
+  ensureNostrConnectPool,
+  proxiedInformationDocument,
+} from "../src/nostr-connect-pool.ts";
 import {
   buildPerms,
   connectRemoteSigner,
@@ -35,6 +40,8 @@ type EventHandler = (event: RpcEvent) => void;
  */
 class FakeRemotePool {
   private readonly listeners: EventHandler[] = [];
+  /** The nostrconnect:// secret a conformant signer echoes back as its connect result. */
+  connectSecret?: string;
 
   constructor(
     private readonly remoteSk: Uint8Array,
@@ -54,7 +61,7 @@ class FakeRemotePool {
       if (clientPubkey) {
         queueMicrotask(() => {
           handlers.onevent?.(this.responseEvent(clientPubkey, {
-            result: this.options.connectResult ?? "ack",
+            result: this.options.connectResult ?? this.connectSecret ?? "ack",
           }));
         });
       }
@@ -132,9 +139,30 @@ Deno.test("renderQrMatrix renders half-block rows with a quiet zone", () => {
 Deno.test("ensureNostrConnectPool wires applesauce signer static pool fallback", () => {
   const pool = ensureNostrConnectPool();
   assertEquals(NostrConnectSigner.pool, pool);
-  assertEquals(pool.ignoreOffline, false);
+  // No liveness sources, so cold relays are used for the first NIP-46 publish/subscription.
+  assertEquals(pool.liveness.length, 0);
+  assertEquals(pool.filterRelays(["wss://relay.example"]), ["wss://relay.example"]);
   closeNostrConnectPool();
   assertEquals(NostrConnectSigner.pool, undefined);
+});
+
+Deno.test("ensureNostrConnectPool keeps the direct NIP-11 fetch without a proxy and restores it on close", () => {
+  const original = Relay.fetchInformationDocument;
+  ensureNostrConnectPool();
+  assertEquals(Relay.fetchInformationDocument, original);
+  closeNostrConnectPool();
+  assertEquals(Relay.fetchInformationDocument, original);
+});
+
+Deno.test({
+  name: "proxiedInformationDocument returns a promise that resolves to null when the fetch fails",
+  // The denied fetch settles before the 10 s AbortSignal.timeout fires, leaving that timer pending.
+  sanitizeOps: false,
+  async fn() {
+    const pending = proxiedInformationDocument("ws://127.0.0.1:9");
+    assert(pending instanceof Promise);
+    assertEquals(await pending, null);
+  },
 });
 
 Deno.test("connectRemoteSigner completes via a pasted bunker:// URL", async () => {
@@ -173,23 +201,29 @@ Deno.test("connectRemoteSigner completes via a pasted bunker:// URL", async () =
   assert(decoded.localKey !== bytesToHex(remoteSk));
 });
 
-Deno.test("connectRemoteSigner completes QR flow when bunker replies with ack", async () => {
+/** Print sink that hands the printed nostrconnect:// secret to the fake signer, as scanning the QR would. */
+function scanPrintedUri(pool: FakeRemotePool): (line: string) => void {
+  return (line) => {
+    if (line.startsWith("nostrconnect://")) {
+      pool.connectSecret = new URL(line).searchParams.get("secret") ?? undefined;
+    }
+  };
+}
+
+Deno.test("connectRemoteSigner completes QR flow when the signer echoes the connect secret", async () => {
   const remoteSk = generateSecretKey();
   const remotePubkey = getPublicKey(remoteSk);
   const userSk = generateSecretKey();
   const userPubkey = getPublicKey(userSk);
   const relays = ["wss://relay.test"];
-  const pool = new FakeRemotePool(remoteSk, remotePubkey, userPubkey, {
-    autoAck: true,
-    connectResult: "ack",
-  });
+  const pool = new FakeRemotePool(remoteSk, remotePubkey, userPubkey, { autoAck: true });
   const stdin = new ReadableStream<Uint8Array>();
 
   const result = await connectRemoteSigner({
     relays,
     stdin,
     pool: pool as unknown as AbstractSimplePool,
-    print: () => {},
+    print: scanPrintedUri(pool),
     timeoutMs: 5000,
   });
 
@@ -199,7 +233,32 @@ Deno.test("connectRemoteSigner completes QR flow when bunker replies with ack", 
   const decoded = decodeNbunksec(result.nbunksec);
   assertEquals(decoded.pubkey, remotePubkey);
   assertEquals(decoded.relays, relays);
-  assertEquals(typeof decoded.secret, "string");
+  assert(pool.connectSecret !== undefined);
+  assertEquals(decoded.secret, pool.connectSecret);
   assertEquals(/^[0-9a-f]{64}$/.test(decoded.localKey), true);
   assert(decoded.localKey !== bytesToHex(remoteSk));
+});
+
+Deno.test("connectRemoteSigner ignores a QR connect reply that does not echo the connect secret", async () => {
+  const remoteSk = generateSecretKey();
+  const remotePubkey = getPublicKey(remoteSk);
+  // A bare "ack" proves nothing about who scanned the QR, so applesauce v7 drops it rather than pairing.
+  const pool = new FakeRemotePool(remoteSk, remotePubkey, remotePubkey, {
+    autoAck: true,
+    connectResult: "ack",
+  });
+
+  let message = "";
+  try {
+    await connectRemoteSigner({
+      relays: ["wss://relay.test"],
+      stdin: new ReadableStream<Uint8Array>(),
+      pool: pool as unknown as AbstractSimplePool,
+      print: scanPrintedUri(pool),
+      timeoutMs: 300,
+    });
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  assertEquals(message, "Remote signer connection timed out");
 });
