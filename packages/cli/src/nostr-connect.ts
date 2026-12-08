@@ -16,6 +16,7 @@
 import { qrcode } from "@libs/qrcode";
 import { TextLineStream } from "@std/streams";
 import { NostrConnectSigner, PrivateKeySigner } from "applesauce-signers";
+import type { BunkerURI } from "applesauce-signers/helpers";
 import type { AbstractSimplePool } from "nostr-tools/abstract-pool";
 import { generateSecretKey } from "nostr-tools/pure";
 import { bytesToHex } from "nostr-tools/utils";
@@ -212,7 +213,7 @@ async function awaitScan(
   const remotePubkey = signer.remote;
   if (!remotePubkey) throw new Error("Remote signer did not identify itself");
   const pubkey = await signer.getPublicKey();
-  return { signer, pubkey, remotePubkey, relays: signer.relays, secret: signer.secret };
+  return { signer, pubkey, remotePubkey, relays: signer.relays, secret: signer.connectSecret };
 }
 
 /** Paste branch: resolve once a bunker:// URL is pasted on stdin. */
@@ -236,7 +237,7 @@ async function awaitPaste(
     if (value === undefined) continue;
     const bunker = detectBunkerLine(value);
     if (!bunker) continue;
-    let pointer: { remote: string; relays: string[]; secret?: string };
+    let pointer: BunkerURI;
     try {
       pointer = NostrConnectSigner.parseBunkerURI(bunker);
     } catch {
@@ -254,7 +255,7 @@ async function awaitPaste(
       pubkey,
       remotePubkey: pointer.remote,
       relays: pointer.relays.length > 0 ? pointer.relays : relays,
-      secret: pointer.secret ?? undefined,
+      secret: pointer.bunkerSecret ?? undefined,
     };
   }
 }

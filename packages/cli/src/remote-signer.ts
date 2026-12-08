@@ -1,4 +1,5 @@
 import { NostrConnectSigner, PrivateKeySigner } from "applesauce-signers";
+import type { BunkerURI } from "applesauce-signers/helpers";
 import { generateSecretKey } from "nostr-tools/pure";
 import { hexToBytes } from "nostr-tools/utils";
 import { closeNostrConnectPool, ensureNostrConnectPool } from "./nostr-connect-pool.ts";
@@ -31,7 +32,7 @@ export async function createNbunksecRemoteSigner(info: NbunksecInfo): Promise<Na
 
 /** Open a one-shot bunker:// remote signer session. */
 export async function createBunkerUrlRemoteSigner(secret: string): Promise<NappletSigner> {
-  let pointer: { remote: string; relays: string[]; secret?: string };
+  let pointer: BunkerURI;
   try {
     pointer = NostrConnectSigner.parseBunkerURI(secret.trim());
   } catch {
@@ -45,7 +46,7 @@ export async function createBunkerUrlRemoteSigner(secret: string): Promise<Nappl
   });
   try {
     await withRemoteTimeout(
-      signer.connect(pointer.secret),
+      signer.connect(pointer.bunkerSecret),
       REMOTE_SIGNER_CONNECT_TIMEOUT_MS,
       "Remote signer connection timed out after 30s",
     );
