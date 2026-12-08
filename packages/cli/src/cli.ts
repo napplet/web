@@ -29,6 +29,7 @@ import { runPackageCli, resolveConformanceCommand, resolvePajaArgs, type Resolve
 import { commandInit, loadProjectConfig } from "./config-command.ts";
 import { commandDeploy } from "./deploy-command.ts";
 import { commandHelp, HELP } from "./help.ts";
+import { commandUpdate } from "./update-command.ts";
 export { loadDeployConfig } from "./config-command.ts";
 export type { DeployConfigLoaderOptions } from "./config-command.ts";
 export { runPackageCli, resolveConformanceCommand, resolvePajaArgs } from "./package-runner.ts";
@@ -42,6 +43,8 @@ export interface CliMainOptions {
   runCreate?: PackageCliRunner;
   runScreenshot?: PackageCliRunner;
   configMigration?: ConfigMigrationOptions;
+  /** Set by the standalone release entrypoint for official builds. */
+  officialStandalone?: boolean;
 }
 
 /**
@@ -131,6 +134,12 @@ async function route(parsed: ParsedArgs, options: CliMainOptions): Promise<numbe
       return 0;
     case "migrate":
       return await commandMigrate(parsed.rest);
+    case "update":
+      return await commandUpdate(parsed.rest, {
+        officialStandalone: options.officialStandalone,
+        moduleUrl: import.meta.url,
+        version: cliMetadata.version,
+      });
     case "init":
       return await commandInit(parsed.rest);
     case "guide":

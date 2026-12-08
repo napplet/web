@@ -43,6 +43,10 @@ napplet --version
 
 This prints the version of the CLI you actually invoked. If you have both standalone and Deno installations, use `type -a napplet` on macOS/Linux or `Get-Command napplet -All` in PowerShell to check which executable takes precedence. A version command reported as unknown means that installation predates version reporting.
 
+### Update the CLI
+
+Run `napplet update` to download and verify a newer stable standalone release and replace the binary you invoked. On Windows, the previous binary is kept alongside it as `.update-backup` until the next update. Deno/JSR installs print a reinstall command, and local builds give manual guidance. If your installed version doesn't know `update` yet, update once through your original install method.
+
 ### JSR/Deno alternative
 
 ```bash
@@ -105,6 +109,7 @@ napplet deploy
 
 ```bash
 napplet guide
+napplet update
 napplet create <directory> [--template <path-or-url>] [--force]
 napplet init [--force] [--root] [--source-dir <dir>] [--name <dtag>] [--title <title>] [--description <text>] [--archetype <napplet:archetype/intent>] [--topic <word>] [--relay <url>] [--server <url>] [--proxy <url>]
 napplet discover [--config <file>] [--all]

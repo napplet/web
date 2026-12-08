@@ -10,7 +10,8 @@
   },
   "publish": {
     "exclude": [
-      "src/standalone.ts"
+      "src/standalone.ts",
+      "src/release-build.json"
     ]
   },
   "imports": {
