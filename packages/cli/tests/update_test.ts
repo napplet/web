@@ -119,7 +119,8 @@ Deno.test({
   async fn() {
     await withTempDir(async (dir) => {
       const binary = join(dir, "running napplet.exe");
-      const staged = join(dir, "staged napplet.exe");
+      const stagedName = "staged napplet.exe";
+      const staged = join(dir, stagedName);
       await Deno.copyFile(Deno.execPath(), binary);
       await Deno.writeTextFile(staged, "verified replacement");
       const previous = hash(await Deno.readFile(binary));
@@ -135,10 +136,25 @@ Deno.test({
         stderr: "piped",
         signal: AbortSignal.timeout(45_000),
       }).output();
-      assertEquals(result.code, 0, new TextDecoder().decode(result.stderr));
-      const output = new TextDecoder().decode(result.stdout);
-      assert(output.includes("Updated napplet to 0.17.0"), new TextDecoder().decode(result.stderr));
-      assertEquals(await Deno.readTextFile(binary), "verified replacement");
+      const decoder = new TextDecoder();
+      const diagnostics = [
+        `stdout: ${decoder.decode(result.stdout)}`,
+        `stderr: ${decoder.decode(result.stderr)}`,
+      ].join("\n");
+      assertEquals(result.code, 0, diagnostics);
+
+      // The detached helper may still own the staged file after the parent exits,
+      // and its console output is not guaranteed to reach the parent's pipes.
+      const deadline = Date.now() + 35_000;
+      while (Array.from(Deno.readDirSync(dir)).some((entry) => entry.name === stagedName)) {
+        assert(Date.now() < deadline, `Windows helper did not finish.\n${diagnostics}`);
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      assertEquals(
+        hash(await Deno.readFile(binary)),
+        hash("verified replacement"),
+        `Windows helper finished without installing the replacement.\n${diagnostics}`,
+      );
     });
   },
 });
