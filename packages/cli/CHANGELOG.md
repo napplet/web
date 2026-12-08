@@ -1,5 +1,12 @@
 # @napplet/cli
 
+## 0.17.0
+
+### Minor Changes
+
+- 5ae6900: Add `napplet update` to update official standalone installs in place and print reinstall
+  instructions for Deno/JSR installs.
+
 ## 0.16.0
 
 ### Minor Changes
