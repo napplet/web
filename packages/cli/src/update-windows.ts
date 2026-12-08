@@ -37,6 +37,8 @@ export function replaceAfterExit(
   return new Deno.Command(
     join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
     {
+      // unref() lets Deno exit, but only detaching keeps the helper outside its Windows job.
+      detached: true,
       args: [
         "-NoLogo",
         "-NoProfile",
