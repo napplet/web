@@ -11,11 +11,13 @@
 
 import { runCli as runBoilerplateCli } from "@napplet/boilerplate";
 import { main } from "./cli.ts";
+import releaseBuild from "./release-build.json" with { type: "json" };
 
 if (import.meta.main) {
   Deno.exit(
     await main(Deno.args, {
       runCreate: (args) => runBoilerplateCli([...args]),
+      officialStandalone: releaseBuild.official,
     }),
   );
 }

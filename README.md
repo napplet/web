@@ -36,6 +36,8 @@ curl -fsSL https://napplet.run/install.sh | sh
 irm https://napplet.run/install.ps1 | iex
 ```
 
+Run `napplet update` to update an installed standalone CLI or get Deno reinstall instructions.
+
 Run `napplet --version` (also `-v` or `version`) to identify the installed CLI. Run `napplet guide` for the current workflow and links to the relevant docs, or follow the same path directly:
 
 ```bash

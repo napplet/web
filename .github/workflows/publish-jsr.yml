@@ -113,7 +113,9 @@ jobs:
         with:
           deno-version: v2.9.5
       - name: Compile ${{ matrix.asset }}
-        run: deno task --config packages/cli/deno.json ${{ matrix.task }}
+        run: |
+          printf '{"official":true}\n' > packages/cli/src/release-build.json
+          deno task --config packages/cli/deno.json ${{ matrix.task }}
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ strategy.job-index }}

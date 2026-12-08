@@ -28,6 +28,10 @@ Signing keys
   keys delete           Remove a stored reference
   keys doctor           Check local key storage
 
+CLI maintenance
+---------------
+  update                Update a standalone install or show reinstall instructions
+
 Terminal options
 ----------------
   -i, --non-interactive  Disable prompts; use flags or config
@@ -51,6 +55,10 @@ Run napplet <command> --help for options and examples.
 `;
 
 const details: Record<string, string> = {
+  update: `Usage: napplet update
+
+Official standalone binaries update in place from the stable release.
+Deno/JSR installations print a reinstall command.`,
   create: `Usage: napplet create [directory] [options]
 
   --template <path-or-url>  Choose a local or hosted starter
