@@ -125,9 +125,9 @@ Deno.test({
       await Deno.writeTextFile(staged, "verified replacement");
       const previous = hash(await Deno.readFile(binary));
       const moduleUrl = new URL("../src/update-windows.ts", import.meta.url).href;
-      const args = [staged, binary, previous, "0.17.0"].map((value) => JSON.stringify(value));
+      const args = [staged, binary, previous].map((value) => JSON.stringify(value));
       const script = `import { replaceAfterExit } from ${JSON.stringify(moduleUrl)};
-        replaceAfterExit(Deno.pid, ${args.join(", ")}).unref();
+        await replaceAfterExit(Deno.pid, ${args.join(", ")});
         if (!(await Deno.stat(${JSON.stringify(staged)})).isFile) Deno.exit(1);
         Deno.exit(0);`;
       const result = await new Deno.Command(binary, {

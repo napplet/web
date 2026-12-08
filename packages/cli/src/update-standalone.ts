@@ -47,7 +47,7 @@ export async function updateStandalone(
     }
 
     if (windows) {
-      replaceAfterExit(Deno.pid, staged, destination, previous, next).unref();
+      await replaceAfterExit(Deno.pid, staged, destination, previous);
       handedOff = true;
       return `napplet ${next} is verified and will be installed when this process exits.`;
     }

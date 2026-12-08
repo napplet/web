@@ -9,6 +9,7 @@ $staged = $env:NAPPLET_UPDATE_STAGED
 $destination = $env:NAPPLET_UPDATE_DESTINATION
 try {
   $parent = Get-Process -Id $env:NAPPLET_UPDATE_PID -ErrorAction SilentlyContinue
+  [Console]::WriteLine('ready')
   if ($parent -and -not $parent.WaitForExit(30000)) {
     throw 'napplet did not exit in time'
   }
@@ -16,7 +17,6 @@ try {
     throw 'the installation changed during the update; run napplet update again'
   }
   [IO.File]::Replace($staged, $destination, [System.Management.Automation.Language.NullString]::Value)
-  [Console]::WriteLine("Updated napplet to $env:NAPPLET_UPDATE_VERSION at $destination.")
 } catch {
   [Console]::Error.WriteLine("Could not update napplet at \${destination}: $_")
   exit 1
@@ -26,15 +26,14 @@ try {
 `;
 
 /** Start the Windows replacement helper; it cannot swap files until the caller exits. */
-export function replaceAfterExit(
+export async function replaceAfterExit(
   pid: number,
   staged: string,
   destination: string,
   previous: string,
-  version: string,
-): Deno.ChildProcess {
+): Promise<void> {
   const systemRoot = Deno.env.get("SystemRoot") ?? "C:\\Windows";
-  return new Deno.Command(
+  const helper = new Deno.Command(
     join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
     {
       // unref() lets Deno exit, but only detaching keeps the helper outside its Windows job.
@@ -51,11 +50,21 @@ export function replaceAfterExit(
         NAPPLET_UPDATE_STAGED: staged,
         NAPPLET_UPDATE_DESTINATION: destination,
         NAPPLET_UPDATE_PREVIOUS: previous,
-        NAPPLET_UPDATE_VERSION: version,
       },
       stdin: "null",
-      stdout: "inherit",
-      stderr: "inherit",
+      stdout: "piped",
+      stderr: "piped",
     },
   ).spawn();
+  const ready = helper.stdout.getReader();
+  try {
+    const { done, value } = await ready.read();
+    if (done || !value?.length) {
+      const error = await new Response(helper.stderr).text();
+      throw new Error(`Could not start the Windows update helper: ${error.trim()}`);
+    }
+    helper.unref();
+  } finally {
+    ready.releaseLock();
+  }
 }
