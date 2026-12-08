@@ -45,7 +45,7 @@ This prints the version of the CLI you actually invoked. If you have both standa
 
 ### Update the CLI
 
-Run `napplet update` to download and verify a newer stable standalone release and replace the binary you invoked. On Windows the replacement finishes after `napplet` exits. Deno/JSR installs print a reinstall command, and local builds give manual guidance. If your installed version doesn't know `update` yet, update once through your original install method.
+Run `napplet update` to download and verify a newer stable standalone release and replace the binary you invoked. On Windows, the previous binary is kept alongside it as `.update-backup` until the next update. Deno/JSR installs print a reinstall command, and local builds give manual guidance. If your installed version doesn't know `update` yet, update once through your original install method.
 
 ### JSR/Deno alternative
 

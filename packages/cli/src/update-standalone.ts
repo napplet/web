@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { dirname } from "node:path";
-import { replaceAfterExit } from "./update-windows.ts";
+import { replaceWindowsExecutable } from "./update-windows.ts";
 
 const RELEASE = "https://github.com/napplet/web/releases/download/napplet-cli/";
 const PLATFORM_ASSET: Record<string, string> = {
@@ -32,7 +32,6 @@ export async function updateStandalone(
     prefix: ".napplet-update-",
     suffix: windows ? ".exe" : "",
   });
-  let handedOff = false;
   try {
     await stageRelease(fetcher, asset, staged, expected);
     if (!windows) {
@@ -46,20 +45,19 @@ export async function updateStandalone(
       return `napplet ${version} is newer than stable (${next}); keeping this installation.`;
     }
 
-    if (windows) {
-      await replaceAfterExit(Deno.pid, staged, destination, previous);
-      handedOff = true;
-      return `napplet ${next} is verified and will be installed when this process exits.`;
-    }
     if (await fileDigest(destination) !== previous) {
       throw new Error(
         "The running installation changed during the update. Run napplet update again.",
       );
     }
-    await Deno.rename(staged, destination);
+    if (windows) {
+      replaceWindowsExecutable(staged, destination);
+    } else {
+      await Deno.rename(staged, destination);
+    }
     return `Updated napplet ${version} to ${next} at ${destination}.`;
   } finally {
-    if (!handedOff) await Deno.remove(staged).catch(() => {/* Already renamed or unavailable. */});
+    await Deno.remove(staged).catch(() => {/* Already renamed or unavailable. */});
   }
 }
 
