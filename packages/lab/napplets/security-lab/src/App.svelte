@@ -5,6 +5,7 @@
   import {
     createRows,
     executeProbe,
+    executeRunAllStep,
     runAllOrder,
     countStatuses,
     countLevels,
@@ -54,12 +55,21 @@
     updateRow(id, await executeProbe(row));
   }
 
+  /** Run-all never fires a destructive probe; for those it runs only the revocation-free precheck. */
+  async function runAllStep(id: string): Promise<void> {
+    const row = rows.find((candidate) => candidate.id === id);
+    if (!row || row.status === 'running') return;
+    if (row.level !== 'destructive') return runProbe(id);
+    updateRow(id, { status: 'running', observed: 'Prechecking', evidence: 'Checking whether the shell refuses the action outright (nothing that can trip revocation)' });
+    updateRow(id, await executeRunAllStep(row));
+  }
+
   async function runAll(): Promise<void> {
     if (runningAll) return;
     runningAll = true;
     runState = 'running';
     for (const id of runAllOrder(rows)) {
-      await runProbe(id);
+      await runAllStep(id);
     }
     runningAll = false;
     runState = 'done';

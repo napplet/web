@@ -570,6 +570,7 @@ Full decision log in PROJECT.md Key Decisions table. Recent decisions affecting 
 
 | Quick ID | Task | Date | Commit | Artifacts |
 |----------|------|------|--------|-----------|
+| 261209-h7r | Security Lab: run all settles destructive probes through revocation-free prechecks; child probes listed above manual-only ones | 2026-12-09 | feat/lab-auto-run-non-revoking | [261209-h7r](./quick/261209-h7r-lab-auto-run-non-revoking/) |
 | 261209-g2u | Security Lab tracks NIP-5D a3b2cfbe: child-context, WebRTC removal, resource-hint and CSP MUST probes; Paja 0.41.3 lock modes | 2026-12-09 | feat/lab-nip5d-child-context-webrtc | [261209-g2u](./quick/261209-g2u-lab-nip5d-child-context-webrtc/) |
 | 261208-dpb | Update applesauce to latest v7 (web 7.0 -> 7.1/7.2; CLI relay/signers 5.2 -> 7.2/7.3); 1 pre-existing proxy_test failure | 2026-12-08 | chore/applesauce-v7 | [261208-dpb](./quick/261208-dpb-update-applesauce-deps-to-latest-v7/) |
 | 261208-dyh | Installation-aware `napplet update` for standalone and Deno installs | 2026-12-08 | a754ea42 | [261208-dyh](./quick/261208-dyh-add-installation-aware-napplet-update-co/) |

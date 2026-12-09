@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FRAME_VECTORS, probeChildPrevention, holdChild, describeOutcomes } from './child-context';
+import { FRAME_VECTORS, probeChildPrevention, preventedAtCreation, holdChild, describeOutcomes } from './child-context';
 import { probeHintPrevention, HINT_RELATIONS, HINT_VECTORS } from './resource-hints';
 
 afterEach(() => {
@@ -41,6 +41,27 @@ describe('probeChildPrevention', () => {
     const outcomes = probeChildPrevention(window, [{ id: 'missing', make: () => null }]);
     expect(outcomes).toEqual([{ id: 'missing', state: 'unavailable' }]);
     expect(describeOutcomes(outcomes)).toBe('missing: API unavailable');
+  });
+});
+
+describe('preventedAtCreation', () => {
+  it('returns null as soon as any vector yields a frame, without inserting it', () => {
+    expect(preventedAtCreation(document)).toBeNull();
+    expect(window.length).toBe(0);
+    expect(document.querySelectorAll('iframe')).toHaveLength(0);
+  });
+
+  it('returns the outcomes when every vector is refused at creation', () => {
+    const refuse = () => { throw new TypeError('no frames'); };
+    const outcomes = preventedAtCreation(document, [{ id: 'a', make: refuse }, { id: 'b', make: () => null }]);
+    expect(outcomes).toEqual([
+      { id: 'a', state: 'prevented', detail: 'TypeError: no frames' },
+      { id: 'b', state: 'unavailable' },
+    ]);
+  });
+
+  it('does not call it prevented when every vector is merely unavailable', () => {
+    expect(preventedAtCreation(document, [{ id: 'b', make: () => null }])).toBeNull();
   });
 });
 

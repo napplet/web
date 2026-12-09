@@ -137,6 +137,26 @@ export function describeOutcomes(outcomes: readonly VectorOutcome[]): string {
   }).join('; ');
 }
 
+/**
+ * Ask each vector for a frame element without ever inserting one, so no child
+ * browsing context can exist. Returns the outcomes only when every available
+ * vector was refused at creation; otherwise null (the shell may still prevent
+ * at insertion or detect, which only the destructive run can tell).
+ */
+export function preventedAtCreation(doc: Document = document, vectors: readonly FrameVector[] = FRAME_VECTORS): VectorOutcome[] | null {
+  const outcomes: VectorOutcome[] = [];
+  for (const vector of vectors) {
+    try {
+      const frame = vector.make(doc);
+      if (frame) return null;
+      outcomes.push({ id: vector.id, state: 'unavailable' });
+    } catch (err) {
+      outcomes.push({ id: vector.id, state: 'prevented', detail: errorText(err) });
+    }
+  }
+  return outcomes.some((outcome) => outcome.state === 'prevented') ? outcomes : null;
+}
+
 export interface HeldChild {
   frame: HTMLIFrameElement | null;
   vector: string | null;

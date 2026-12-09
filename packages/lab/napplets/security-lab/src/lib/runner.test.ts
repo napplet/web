@@ -6,6 +6,8 @@ import {
   isRunAllEligible,
   runAllOrder,
   executeProbe,
+  executeRunAllStep,
+  PRECHECK_UNSETTLED,
   countStatuses,
   countLevels,
   validateCatalog,
@@ -54,6 +56,7 @@ describe('run-all gating', () => {
     expect(runAllOrder(rows)).toEqual(['base.one', 'runtime.two', 'adv.three']);
     expect(isRunAllEligible({ level: 'destructive' })).toBe(false);
     expect(isRunAllEligible({ level: 'baseline' })).toBe(true);
+    expect(isRunAllEligible({ level: 'destructive', precheck: async () => null })).toBe(true);
   });
 });
 
@@ -103,5 +106,29 @@ describe('validateCatalog', () => {
       "base.y: only destructive probes may expect 'revoked'",
       'spec.less: missing spec reference',
     ]);
+  });
+});
+
+describe('executeRunAllStep', () => {
+  const clock: Clock = { now: () => 0, timeLabel: () => 't' };
+  const neverRun = async () => { throw new Error('the destructive run must not fire in run all'); };
+
+  it('records a settled precheck and never fires the destructive run', async () => {
+    const patch = await executeRunAllStep({ level: 'destructive', run: neverRun, precheck: async () => pass('Prevented', 'refused') }, clock);
+    expect(patch).toMatchObject({ status: 'pass', observed: 'Prevented', evidence: 'refused' });
+  });
+
+  it('leaves the row pending for a manual run when the precheck cannot settle it', async () => {
+    const patch = await executeRunAllStep({ level: 'destructive', run: neverRun, precheck: async () => null }, clock);
+    expect(patch).toMatchObject({ ...PRECHECK_UNSETTLED, lastRun: '-' });
+  });
+
+  it('does nothing for a destructive probe without a precheck', async () => {
+    expect(await executeRunAllStep({ level: 'destructive', run: neverRun }, clock)).toEqual({});
+  });
+
+  it('runs non-destructive probes in full', async () => {
+    const patch = await executeRunAllStep({ level: 'baseline', run: async () => fail('Bad', 'x') }, clock);
+    expect(patch.status).toBe('fail');
   });
 });

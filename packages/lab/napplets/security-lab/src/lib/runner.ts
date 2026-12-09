@@ -15,17 +15,43 @@ export const DESTRUCTIVE_INITIAL_RESULT: ProbeResult = {
   status: 'pending',
 };
 
-export function initialResult(definition: Pick<ProbeDefinition, 'level'>): ProbeResult {
-  return definition.level === 'destructive' ? DESTRUCTIVE_INITIAL_RESULT : INITIAL_RESULT;
+export const PRECHECKED_INITIAL_RESULT: ProbeResult = {
+  observed: 'Not run',
+  evidence: 'Run all first checks whether the shell refuses this outright, which cannot trip revocation. If it does not, the run button performs the session-ending test.',
+  status: 'pending',
+};
+
+export function initialResult(definition: Pick<ProbeDefinition, 'level' | 'precheck'>): ProbeResult {
+  if (definition.level !== 'destructive') return INITIAL_RESULT;
+  return definition.precheck ? PRECHECKED_INITIAL_RESULT : DESTRUCTIVE_INITIAL_RESULT;
 }
 
 export function createRows(definitions: readonly ProbeDefinition[]): ProbeRow[] {
   return definitions.map((definition) => ({ ...definition, ...initialResult(definition), lastRun: '-' }));
 }
 
-/** Destructive probes end the session on a compliant shell; "run all" never includes them. */
-export function isRunAllEligible(definition: Pick<ProbeDefinition, 'level'>): boolean {
-  return definition.level !== 'destructive';
+/**
+ * Destructive probes end the session on a compliant shell, so "run all" never
+ * runs them. It does run their precheck when they have one: that can never
+ * trip revocation, and settles the probe when the shell prevented the action.
+ */
+export function isRunAllEligible(definition: Pick<ProbeDefinition, 'level' | 'precheck'>): boolean {
+  return definition.level !== 'destructive' || typeof definition.precheck === 'function';
+}
+
+export const PRECHECK_UNSETTLED: ProbeResult = {
+  observed: 'Needs manual run',
+  evidence: 'The shell did not refuse the action outright, so the remaining test ends the session on a compliant shell. Its run button fires immediately; if a result appears afterwards, the shell did not revoke.',
+  status: 'pending',
+};
+
+/** Run-all step: the full probe, or only the precheck for a destructive probe. Never throws. */
+export async function executeRunAllStep(row: Pick<ProbeRow, 'run' | 'level' | 'precheck'>, clock: Clock = wallClock): Promise<Partial<ProbeRow>> {
+  if (row.level !== 'destructive') return executeProbe(row, clock);
+  const precheck = row.precheck;
+  if (!precheck) return {};
+  const patch = await executeProbe({ run: async () => (await precheck()) ?? PRECHECK_UNSETTLED }, clock);
+  return patch.status === 'pending' ? { ...patch, lastRun: '-' } : patch;
 }
 
 export function runAllOrder(rows: readonly ProbeRow[]): string[] {

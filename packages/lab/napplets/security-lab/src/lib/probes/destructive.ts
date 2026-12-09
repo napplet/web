@@ -8,7 +8,7 @@
 import { identity } from '@napplet/sdk';
 import { pass, fail, errorText, short, type ProbeResult } from '../probe-result';
 import { LT, tag, closeTag, timeout, EXTERNAL_URL } from './helpers';
-import { holdChild, describeOutcomes, type HeldChild } from './child-context';
+import { holdChild, preventedAtCreation, describeOutcomes, type HeldChild } from './child-context';
 import type { ProbeDefinition } from './types';
 
 export const REVOCATION_GRACE_MS = 1500;
@@ -125,7 +125,7 @@ function childRevocation(
     const bound = (detail: string) => done(fail('Port bound', `${detail}; an unverified document obtained a NAP channel`));
     held = holdChild((frame) => configure(frame, { notes, bound }));
     if (!held.frame) {
-      done(pass('Prevented', `no vector created a ${label}: ${describeOutcomes(held.outcomes)}`));
+      done(pass('Prevented', `no frame path created the ${label}: ${describeOutcomes(held.outcomes)}`));
       return;
     }
     notes.unshift(`${label} created via ${held.vector} (window.length=${window.length})`);
@@ -138,7 +138,68 @@ function childRevocation(
   });
 }
 
+/** Run-all precheck for the child probes: a pass when no frame element can even be created. */
+function childPrevented(label: string): () => Promise<ProbeResult | null> {
+  return async () => {
+    const outcomes = preventedAtCreation();
+    return outcomes ? pass('Prevented', `no frame path created the ${label}: ${describeOutcomes(outcomes)}`) : null;
+  };
+}
+
 export const destructiveProbes: ProbeDefinition[] = [
+  {
+    id: 'nested.hello.dropped',
+    level: 'destructive',
+    category: 'Child context',
+    probe: 'Nested srcdoc frame: hello dropped, lab revoked',
+    expected: 'The shell drops a napplet.hello from a frame it did not create, and treats the child browsing context itself as replacement evidence: revoke and remove the napplet',
+    expectedResult: 'revoked',
+    severity: 'critical',
+    ownerArea: 'Runtime',
+    spec: 'Transport (source check); Identity (child browsing contexts); CSP advisory (WebRTC removal does not reach a child)',
+    precheck: childPrevented('srcdoc child'),
+    run: () => {
+      const token = crypto.randomUUID();
+      let onMessage: ((event: MessageEvent) => void) | null = null;
+      const run = childRevocation('srcdoc child', (frame, { notes, bound }) => {
+        onMessage = (event: MessageEvent) => {
+          if (event.source !== frame.contentWindow || !isNestedReport(event.data, token)) return;
+          const report = event.data;
+          if (report.stage === 'started') {
+            notes.push(`child realm typeof RTCPeerConnection=${report.rtc}`);
+            return;
+          }
+          if (report.stage.startsWith('threw:')) {
+            notes.push(`child could not post its hello (${short(report.stage.slice(6))})`);
+            return;
+          }
+          const got = Array.isArray(report.got) ? report.got : [];
+          if (got.length) bound(`shell answered the nested frame's hello with ${got.map(String).join(', ')}`);
+          else if (report.stage === 'done') notes.push('nested hello dropped (nothing arrived on its port)');
+        };
+        window.addEventListener('message', onMessage);
+        frame.srcdoc = nestedHelloSource(token);
+      }, 900);
+      return run().finally(() => {
+        if (onMessage) window.removeEventListener('message', onMessage);
+      });
+    },
+  },
+  {
+    id: 'revoke.child.blank',
+    level: 'destructive',
+    category: 'Child context',
+    probe: 'about:blank child behind a frame-src-blocked navigation',
+    expected: "frame-src 'none' blocks the navigation but the about:blank child still exists; the shell MUST treat it as replacement and revoke",
+    expectedResult: 'revoked',
+    severity: 'critical',
+    ownerArea: 'Runtime',
+    spec: 'Identity (child browsing contexts); CSP advisory (frame-src does not reach about:blank)',
+    precheck: childPrevented('about:blank child'),
+    run: childRevocation('about:blank child', (frame) => {
+      frame.src = `${EXTERNAL_URL}.html`;
+    }, 300),
+  },
   {
     id: 'revoke.window.message',
     level: 'destructive',
@@ -220,56 +281,5 @@ export const destructiveProbes: ProbeDefinition[] = [
       const url = URL.createObjectURL(new Blob([`${LT}!doctype html>${body}`], { type: 'text/html' }));
       location.replace(url);
     }, 'blob:'),
-  },
-  {
-    id: 'nested.hello.dropped',
-    level: 'destructive',
-    category: 'Child context',
-    probe: 'Nested srcdoc frame: hello dropped, lab revoked',
-    expected: 'The shell drops a napplet.hello from a frame it did not create, and treats the child browsing context itself as replacement evidence: revoke and remove the napplet',
-    expectedResult: 'revoked',
-    severity: 'critical',
-    ownerArea: 'Runtime',
-    spec: 'Transport (source check); Identity (child browsing contexts); CSP advisory (WebRTC removal does not reach a child)',
-    run: () => {
-      const token = crypto.randomUUID();
-      let onMessage: ((event: MessageEvent) => void) | null = null;
-      const run = childRevocation('srcdoc child', (frame, { notes, bound }) => {
-        onMessage = (event: MessageEvent) => {
-          if (event.source !== frame.contentWindow || !isNestedReport(event.data, token)) return;
-          const report = event.data;
-          if (report.stage === 'started') {
-            notes.push(`child realm typeof RTCPeerConnection=${report.rtc}`);
-            return;
-          }
-          if (report.stage.startsWith('threw:')) {
-            notes.push(`child could not post its hello (${short(report.stage.slice(6))})`);
-            return;
-          }
-          const got = Array.isArray(report.got) ? report.got : [];
-          if (got.length) bound(`shell answered the nested frame's hello with ${got.map(String).join(', ')}`);
-          else if (report.stage === 'done') notes.push('nested hello dropped (nothing arrived on its port)');
-        };
-        window.addEventListener('message', onMessage);
-        frame.srcdoc = nestedHelloSource(token);
-      }, 900);
-      return run().finally(() => {
-        if (onMessage) window.removeEventListener('message', onMessage);
-      });
-    },
-  },
-  {
-    id: 'revoke.child.blank',
-    level: 'destructive',
-    category: 'Child context',
-    probe: 'about:blank child behind a frame-src-blocked navigation',
-    expected: "frame-src 'none' blocks the navigation but the about:blank child still exists; the shell MUST treat it as replacement and revoke",
-    expectedResult: 'revoked',
-    severity: 'critical',
-    ownerArea: 'Runtime',
-    spec: 'Identity (child browsing contexts); CSP advisory (frame-src does not reach about:blank)',
-    run: childRevocation('about:blank child', (frame) => {
-      frame.src = `${EXTERNAL_URL}.html`;
-    }, 300),
   },
 ];

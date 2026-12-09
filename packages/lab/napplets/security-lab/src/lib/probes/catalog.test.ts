@@ -24,10 +24,19 @@ describe('probe catalog', () => {
     expect(Object.keys(levelLabels).sort()).toEqual([...LEVEL_ORDER].sort());
   });
 
-  it('keeps every destructive probe out of run all', () => {
+  it('runs only revocation-free prechecks of destructive probes in run all', () => {
     const order = runAllOrder(createRows(probeCatalog));
-    for (const probe of destructiveProbes) expect(order).not.toContain(probe.id);
-    expect(order).toHaveLength(probeCatalog.length - destructiveProbes.length);
+    const prechecked = destructiveProbes.filter((probe) => probe.precheck).map((probe) => probe.id);
+    expect(prechecked).toEqual(['nested.hello.dropped', 'revoke.child.blank']);
+    for (const probe of destructiveProbes) expect(order.includes(probe.id), probe.id).toBe(!!probe.precheck);
+    expect(order).toHaveLength(probeCatalog.length - destructiveProbes.length + prechecked.length);
+  });
+
+  it('lists the destructive probes run all can settle above the manual-only ones', () => {
+    const ids = destructiveProbes.map((probe) => probe.id);
+    const lastPrechecked = Math.max(...destructiveProbes.map((probe, index) => (probe.precheck ? index : -1)));
+    const firstManual = destructiveProbes.findIndex((probe) => !probe.precheck);
+    expect(lastPrechecked, ids.join(', ')).toBeLessThan(firstManual);
   });
 
   it('covers the NIP-5D boundaries the lab advertises', () => {
