@@ -1,8 +1,9 @@
-// Unit tests for the pure manifest paging and Napshot label collection used by scripts/refresh-showcase-apps.mjs.
+// Unit tests for the pure manifest paging, snapshot merge and Napshot label collection used by scripts/refresh-showcase-apps.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { collectLabels, LABEL_BATCH } from './lib/napshot-labels.mjs';
 import { pageManifests } from './lib/manifest-pager.mjs';
+import { addressOf, mergeEvents, newestPerAddress } from './lib/snapshot-merge.mjs';
 
 const manifest = (index, created) => ({ id: `m${index}`, kind: 35129, created_at: created, pubkey: 'p'.repeat(64), tags: [['d', `app-${index}`]] });
 /** A relay whose history is `events` (newest first) and which serves `limit` per page, hiding `dropped` ids as an oversized frame would be. */
@@ -146,4 +147,44 @@ test('collectLabels without labelers or targets passes the previous trusted labe
   assert.deepEqual(empty, { labels: [], complete: 0, batches: 0 });
   const none = await collectLabels(request, { relays: ['wss://one.example'], labelers, targets: [], previous, limit: 80 });
   assert.deepEqual(none, { labels: [previous[0]], complete: 0, batches: 0 });
+});
+
+const signed = (id, kind, created, d, pubkey = 'p'.repeat(64)) => ({ id, kind, created_at: created, pubkey, tags: d === undefined ? [] : [['d', d]] });
+
+test('addressOf follows the NIP-01 replaceable and addressable kind ranges', () => {
+  const pubkey = 'p'.repeat(64);
+  assert.equal(addressOf(signed('a', 35129, 1, 'notes')), `35129:${pubkey}:notes`);
+  assert.equal(addressOf(signed('b', 32267, 1, 'notes')), `32267:${pubkey}:notes`);
+  assert.equal(addressOf(signed('c', 15129, 1)), `15129:${pubkey}`);
+  assert.equal(addressOf(signed('d', 0, 1)), `0:${pubkey}`);
+  assert.equal(addressOf(signed('e', 5129, 1)), 'e', 'snapshots are independent releases keyed by id');
+});
+
+test('mergeEvents keeps saved releases a failed relay held and drops saved revisions something newer supersedes', () => {
+  const previous = [
+    signed('only-on-failed-relay', 35129, 50, 'kept'),
+    signed('old-revision', 35129, 40, 'updated'),
+    signed('saved-snapshot', 5129, 30),
+    signed('saved-root', 15129, 20),
+  ];
+  const fresh = [
+    signed('new-revision', 35129, 60, 'updated'),
+    signed('relay-still-serves-this', 35129, 10, 'updated'),
+    signed('saved-root', 15129, 20),
+    signed('new-release', 35129, 70, 'new'),
+  ];
+  const ids = mergeEvents(previous, fresh).map(event => event.id).sort();
+  assert.deepEqual(ids, ['new-release', 'new-revision', 'only-on-failed-relay', 'relay-still-serves-this', 'saved-root', 'saved-snapshot'],
+    'fresh events stay as served (older revisions included, so reconciliation does not fetch them again); saved events stay only while current');
+  assert.ok(!ids.includes('old-revision'), 'a saved revision superseded by a newer one that no relay served any more is dropped');
+});
+
+test('mergeEvents with no saved snapshot returns the fresh pass unchanged', () => {
+  const fresh = [signed('a', 35129, 2, 'x'), signed('b', 35129, 1, 'x')];
+  assert.deepEqual(mergeEvents([], fresh).map(event => event.id), ['a', 'b']);
+});
+
+test('newestPerAddress keeps one listing or profile per address, newest first then lowest id', () => {
+  const newest = newestPerAddress([signed('z', 0, 5), signed('y', 0, 5), signed('x', 0, 4), signed('l1', 32267, 1, 'app'), signed('l2', 32267, 3, 'app')]);
+  assert.deepEqual([...newest.values()].map(event => event.id).sort(), ['l2', 'y']);
 });
