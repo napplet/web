@@ -34,9 +34,8 @@ export function newestPerAddress(events) {
 }
 
 /**
- * Merge a relay pass into saved manifests. Every fresh event is kept as the relays served it, including older
- * revisions a relay still holds, so the page's NIP-77 reconciliation does not download them again on every scan. A
- * saved event the pass missed is kept while it is still the newest event at its replaceable address (or is not
+ * Merge a relay pass into saved manifests. Every fresh event is kept as the relays served it, as the refresh always
+ * did (the catalog and the page's event store keep only the newest revision per address anyway). A saved event the pass missed is kept while it is still the newest event at its replaceable address (or is not
  * replaceable), so a release held only by a relay that failed this pass survives; a saved revision that something
  * newer supersedes and no relay served any more is dropped.
  * @param {object[]} previous Events from the saved snapshot.

@@ -175,7 +175,7 @@ test('mergeEvents keeps saved releases a failed relay held and drops saved revis
   ];
   const ids = mergeEvents(previous, fresh).map(event => event.id).sort();
   assert.deepEqual(ids, ['new-release', 'new-revision', 'only-on-failed-relay', 'relay-still-serves-this', 'saved-root', 'saved-snapshot'],
-    'fresh events stay as served (older revisions included, so reconciliation does not fetch them again); saved events stay only while current');
+    'fresh events stay as served; saved events stay only while current at their address');
   assert.ok(!ids.includes('old-revision'), 'a saved revision superseded by a newer one that no relay served any more is dropped');
 });
 
