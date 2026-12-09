@@ -5,9 +5,9 @@
 // is still alive when its timer fires, the shell did NOT revoke, and that is
 // the finding. These never run as part of "run all" and must be armed first.
 
-import { identity } from '@napplet/sdk';
 import { pass, fail, errorText, short, type ProbeResult } from '../probe-result';
-import { LT, tag, closeTag, timeout, EXTERNAL_URL } from './helpers';
+import { LT, tag, closeTag, EXTERNAL_URL } from './helpers';
+import { napCall, PORT_EVENT_DOMAINS } from './nap-call';
 import { holdChild, preventedAtCreation, describeOutcomes, type HeldChild } from './child-context';
 import type { ProbeDefinition } from './types';
 
@@ -131,8 +131,7 @@ function childRevocation(
     notes.unshift(`${label} created via ${held.vector} (window.length=${window.length})`);
     window.setTimeout(async () => {
       if (settled) return;
-      const answer = await timeout(identity.getPublicKey(), 800).catch((err: unknown) => `rejected: ${errorText(err)}`);
-      notes.push(`NAP call with the child attached: ${answer === 'timeout' ? 'no answer' : typeof answer === 'string' && answer.startsWith('rejected') ? answer : 'answered'}`);
+      notes.push(`NAP call with the child attached: ${await napCall()}`);
       window.setTimeout(() => done(fail('Not revoked', `${notes.join('; ')}; still alive ${REVOCATION_GRACE_MS}ms later. NIP-5D requires the shell to treat a child browsing context as replacement and revoke`)), REVOCATION_GRACE_MS);
     }, settleMs);
   });
@@ -158,6 +157,7 @@ export const destructiveProbes: ProbeDefinition[] = [
     ownerArea: 'Runtime',
     spec: 'Transport (source check); Identity (child browsing contexts); CSP advisory (WebRTC removal does not reach a child)',
     precheck: childPrevented('srcdoc child'),
+    domains: PORT_EVENT_DOMAINS,
     run: () => {
       const token = crypto.randomUUID();
       let onMessage: ((event: MessageEvent) => void) | null = null;
@@ -196,6 +196,7 @@ export const destructiveProbes: ProbeDefinition[] = [
     ownerArea: 'Runtime',
     spec: 'Identity (child browsing contexts); CSP advisory (frame-src does not reach about:blank)',
     precheck: childPrevented('about:blank child'),
+    domains: PORT_EVENT_DOMAINS,
     run: childRevocation('about:blank child', (frame) => {
       frame.src = `${EXTERNAL_URL}.html`;
     }, 300),
