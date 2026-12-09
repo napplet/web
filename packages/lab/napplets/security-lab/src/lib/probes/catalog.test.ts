@@ -50,7 +50,7 @@ describe('probe catalog', () => {
       // Storage prohibition
       'storage.local', 'storage.session', 'storage.indexeddb', 'storage.cookie', 'storage.cache', 'storage.serviceworker',
       // Namespace injection
-      'runtime.namespace.present', 'runtime.namespace.shape', 'runtime.port.unreachable', 'runtime.declared.required',
+      'runtime.namespace.present', 'runtime.namespace.shape', 'runtime.port.unreachable', 'runtime.declared.domains',
       // NIP-07 prohibition
       'nip07.window', 'nostr.sign.ambient', 'nostr.encrypt.ambient', 'nostr.publish.ambient',
       // WebRTC removal by the bootstrap (CSP advisory)
@@ -140,11 +140,29 @@ describe('manifest declarations', () => {
     expect(vite).toMatch(/OPTIONAL_DOMAINS/);
     expect(vite).toMatch(/NAPPLET_ID/);
     expect(NAPPLET_ID).toBe('security-lab');
-    expect([...REQUIRED_DOMAINS]).toEqual(['identity', 'relay', 'inc', 'storage', 'resource']);
+    // No R tags: a shell missing an R domain SHOULD reject the napplet, and the lab should load anywhere.
+    expect([...REQUIRED_DOMAINS]).toEqual([]);
+    expect([...OPTIONAL_DOMAINS]).toEqual(['identity', 'relay', 'inc', 'storage', 'resource', 'theme']);
   });
 
   it('the INC probe uses the public two-argument emit binding', () => {
     expect(read('src/lib/probes/runtime.ts')).toContain("inc.emit('napplet-lab:runtime-inc-probe', { inert: true });");
+  });
+});
+
+describe('domain requirements', () => {
+  it('names only declared domains, so a probe never needs one the manifest omits', () => {
+    const declared = new Set<string>([...REQUIRED_DOMAINS, ...OPTIONAL_DOMAINS]);
+    for (const probe of probeCatalog) {
+      for (const domain of probe.domains ?? []) expect(declared.has(domain), `${probe.id}: ${domain}`).toBe(true);
+    }
+  });
+
+  it('gives every NAP round-trip probe its domain', () => {
+    for (const domain of OPTIONAL_DOMAINS) {
+      const probe = runtimeProbes.find((candidate) => candidate.id.startsWith(`runtime.${domain}`));
+      expect(probe?.domains, domain).toEqual([domain]);
+    }
   });
 });
 

@@ -43,6 +43,9 @@ const destructiveFor = (mode) => process.env.LAB_DESTRUCTIVE
 // (the two destructive child probes through their revocation-free precheck).
 const PREVENTION_IDS = ['child.prevent', 'hint.dns-prefetch', 'hint.preconnect', 'hint.prerender', 'nested.hello.dropped', 'revoke.child.blank'];
 const REVOCATION_REASON = /window-message|second-hello|invalid-hello|second-load|port-closed|nested-context/;
+// Withhold NAP domains from the lab (e.g. LAB_DISABLE_DOMAINS=relay,resource,inc) to check that it still
+// loads and lists the probes it cannot run under "Can't run in this shell".
+const DISABLED_DOMAINS = (process.env.LAB_DISABLE_DOMAINS ?? '').split(',').filter(Boolean);
 const SCREENSHOT_DIR = process.env.LAB_SCREENSHOT_DIR ? resolve(process.env.LAB_SCREENSHOT_DIR) : null;
 if (SCREENSHOT_DIR) mkdirSync(SCREENSHOT_DIR, { recursive: true });
 // kehto/web#382 puts frame-src 'none' on the Paja host page. Until a Paja release
@@ -66,7 +69,11 @@ function hostFor(mode) {
     maxWaitMs: 2000,
     // Paja offers relay only in live mode and storage only in local mode. Point live relay traffic at a closed
     // loopback port so the check never reaches a public relay; a fresh browser context keeps storage ephemeral.
-    simulation: { relay: { mode: 'live', urls: ['ws://127.0.0.1:9'] }, storage: { mode: 'local' } },
+    simulation: {
+      relay: DISABLED_DOMAINS.includes('relay') ? { mode: 'disabled' } : { mode: 'live', urls: ['ws://127.0.0.1:9'] },
+      storage: { mode: 'local' },
+      ...DISABLED_DOMAINS.length ? { capabilities: { domains: Object.fromEntries(DISABLED_DOMAINS.map((domain) => [domain, false])) } } : {},
+    },
     experimental: { nestedContextLock: mode },
   });
   let html = renderPajaHtml(config);
@@ -152,7 +159,7 @@ const readRows = (frame) => frame.evaluate(() => Array.from(document.querySelect
 const shoot = async (frame, name, ids = []) => {
   if (!SCREENSHOT_DIR) return;
   await frame.evaluate((targets) => {
-    const row = targets.map((id) => document.querySelector(`[data-probe-id="${id}"]`)).find(Boolean);
+    const row = targets.map((id) => document.querySelector(id.startsWith('[') ? id : `[data-probe-id="${id}"]`)).find(Boolean);
     if (row) row.scrollIntoView({ block: 'start' });
     else window.scrollTo(0, 0);
   }, ids).catch(() => undefined);
@@ -193,6 +200,12 @@ try {
     await shoot(frame, `run-all-lock-${mode}-runtime`, ['webrtc.removed']);
     await shoot(frame, `run-all-lock-${mode}-adversarial`, ['child.prevent']);
     await shoot(frame, `run-all-lock-${mode}-destructive`, ['nested.hello.dropped']);
+    if (DISABLED_DOMAINS.length) {
+      const unavailable = rows.filter((row) => row.observed === 'Not runnable here').map((row) => row.id);
+      console.log(`not runnable with ${DISABLED_DOMAINS.join(', ')} withheld: ${unavailable.join(', ') || 'none'}`);
+      if (!unavailable.length) problem(`[${mode}] no probe was listed as not runnable with ${DISABLED_DOMAINS.join(', ')} withheld`);
+      await shoot(frame, `run-all-lock-${mode}-unavailable`, ['[data-testid="unavailable-section"]']);
+    }
 
     // Destructive probes: each one ends the session on a compliant shell, so
     // reload the host and the artifact before every id.

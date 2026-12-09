@@ -11,6 +11,9 @@ import {
   countStatuses,
   countLevels,
   validateCatalog,
+  markUnavailable,
+  partitionRows,
+  unavailableReason,
   type Clock,
 } from './runner';
 
@@ -130,5 +133,29 @@ describe('executeRunAllStep', () => {
   it('runs non-destructive probes in full', async () => {
     const patch = await executeRunAllStep({ level: 'baseline', run: async () => fail('Bad', 'x') }, clock);
     expect(patch.status).toBe('fail');
+  });
+});
+
+describe('domain availability', () => {
+  const def = (id: string, domains?: string[]): ProbeDefinition => ({
+    id, level: 'runtime-mediated', category: 'c', probe: id, expected: 'e', expectedResult: 'present',
+    severity: 'low', ownerArea: 'Runtime', spec: 's', run: async () => pass('ok', 'ok'), ...(domains ? { domains } : {}),
+  });
+
+  it('needs at least one of a probe\'s domains', () => {
+    expect(unavailableReason(def('a.b'), new Set())).toBeNull();
+    expect(unavailableReason(def('a.b', ['relay']), new Set(['relay']))).toBeNull();
+    expect(unavailableReason(def('a.b', ['identity', 'storage']), new Set(['storage']))).toBeNull();
+    expect(unavailableReason(def('a.b', ['relay']), new Set())).toBe('Needs window.napplet.relay; this shell does not expose it');
+    expect(unavailableReason(def('a.b', ['identity', 'storage']), new Set())).toBe('Needs one of window.napplet.identity, window.napplet.storage; this shell does not expose any of them');
+  });
+
+  it('skips unavailable rows, keeps them out of run all, and sinks them below the runnable ones', () => {
+    const rows = markUnavailable(createRows([def('a.relay', ['relay']), def('b.plain'), def('c.theme', ['theme'])]), new Set(['theme']));
+    expect(rows.map((row) => row.status)).toEqual(['skipped', 'pending', 'pending']);
+    expect(runAllOrder(rows)).toEqual(['b.plain', 'c.theme']);
+    const { runnable, unavailable } = partitionRows(rows);
+    expect(runnable.map((row) => row.id)).toEqual(['b.plain', 'c.theme']);
+    expect(unavailable.map((row) => row.id)).toEqual(['a.relay']);
   });
 });
