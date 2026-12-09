@@ -7,11 +7,16 @@
 //      "run all";
 //   3. run each destructive probe on a fresh load and require Paja to revoke
 //      the lab with a NIP-5D reason, remove the frame, and never leave an
-//      unverified replacement document rendering.
+//      unverified replacement document rendering, or (for the child-context
+//      probes) to have prevented the child outright, which the row reports as
+//      a pass while the lab stays alive.
+// Steps 1-3 repeat for each Paja nested-context lock mode in LAB_LOCK_MODES
+// (default `auto,on`). With the lock on, Paja must also pass the prevention
+// rows (child.prevent, hint.*).
 // Needs a built dist/ and a Playwright Chromium (`npx playwright install chromium`).
 
 import { createServer } from 'node:http';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -20,7 +25,24 @@ import { createPajaRuntimeHostConfig, renderPajaHtml } from '@kehto/paja';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = resolve(root, 'dist/index.html');
 const PAJA_DIST = dirname(fileURLToPath(import.meta.resolve('@kehto/paja')));
-const DESTRUCTIVE_IDS = (process.env.LAB_DESTRUCTIVE ?? 'revoke.window.message,frame.lock.blob').split(',').filter(Boolean);
+// Paja 0.41 applies its nested-context lock (frame/hint prevention plus the
+// NIP-5D `length` check) only when the setting is `on`, or in `auto` when the
+// napplet is granted `dm`. The lab is not, so under `auto` Paja neither
+// prevents nor detects a child browsing context, short of today's NIP-5D MUST.
+// The child-context destructive probes therefore run by default only with the
+// lock on; LAB_DESTRUCTIVE overrides the list for every mode.
+const LOCK_MODES = (process.env.LAB_LOCK_MODES ?? 'auto,on').split(',').filter(Boolean);
+const DEFAULT_DESTRUCTIVE = {
+  auto: ['revoke.window.message', 'frame.lock.blob'],
+  on: ['revoke.window.message', 'frame.lock.blob', 'nested.hello.dropped', 'revoke.child.blank'],
+};
+const destructiveFor = (mode) => process.env.LAB_DESTRUCTIVE
+  ? process.env.LAB_DESTRUCTIVE.split(',').filter(Boolean)
+  : (DEFAULT_DESTRUCTIVE[mode] ?? DEFAULT_DESTRUCTIVE.auto);
+const PREVENTION_IDS = ['child.prevent', 'hint.dns-prefetch', 'hint.preconnect', 'hint.prerender'];
+const REVOCATION_REASON = /window-message|second-hello|invalid-hello|second-load|port-closed|nested-context/;
+const SCREENSHOT_DIR = process.env.LAB_SCREENSHOT_DIR ? resolve(process.env.LAB_SCREENSHOT_DIR) : null;
+if (SCREENSHOT_DIR) mkdirSync(SCREENSHOT_DIR, { recursive: true });
 // kehto/web#382 puts frame-src 'none' on the Paja host page. Until a Paja release
 // carries it, LAB_HOST_FRAME_LOCK=1 injects the same meta into the rendered host
 // so the blob self-navigation probe can be exercised against a locked host.
@@ -37,21 +59,26 @@ if (cspMetas.length !== 0 || heads.length !== 1) {
   process.exit(1);
 }
 
-const config = createPajaRuntimeHostConfig({
-  maxWaitMs: 2000,
-  // Paja 0.34 offers relay only in live mode and storage only in local mode. Point live relay traffic at a closed
-  // loopback port so the check never reaches a public relay; a fresh browser context keeps storage ephemeral.
-  simulation: { relay: { mode: 'live', urls: ['ws://127.0.0.1:9'] }, storage: { mode: 'local' } },
-});
-let html = renderPajaHtml(config);
-const hostHasLock = /<meta[^>]*Content-Security-Policy[^>]*frame-src[^>]*'none'/i.test(html.slice(0, html.indexOf('</head>')));
-if (HOST_FRAME_LOCK && !hostHasLock) html = html.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`);
-console.log(`Paja host page frame-src lock: ${hostHasLock ? 'present (kehto/web#382)' : HOST_FRAME_LOCK ? 'emulated via LAB_HOST_FRAME_LOCK' : 'absent'}`);
+function hostFor(mode) {
+  const config = createPajaRuntimeHostConfig({
+    maxWaitMs: 2000,
+    // Paja offers relay only in live mode and storage only in local mode. Point live relay traffic at a closed
+    // loopback port so the check never reaches a public relay; a fresh browser context keeps storage ephemeral.
+    simulation: { relay: { mode: 'live', urls: ['ws://127.0.0.1:9'] }, storage: { mode: 'local' } },
+    experimental: { nestedContextLock: mode },
+  });
+  let html = renderPajaHtml(config);
+  const hostHasLock = /<meta[^>]*Content-Security-Policy[^>]*frame-src[^>]*'none'/i.test(html.slice(0, html.indexOf('</head>')));
+  if (HOST_FRAME_LOCK && !hostHasLock) html = html.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`);
+  return { config, html, hostHasLock };
+}
+let host = hostFor(LOCK_MODES[0]);
+console.log(`Paja host page frame-src lock: ${host.hostHasLock ? 'present (kehto/web#382)' : HOST_FRAME_LOCK ? 'emulated via LAB_HOST_FRAME_LOCK' : 'absent'}`);
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   if (path === '/__kehto/config.json') {
     res.setHeader('content-type', 'application/json; charset=utf-8');
-    res.end(JSON.stringify(config));
+    res.end(JSON.stringify(host.config));
     return;
   }
   if (path.startsWith('/__kehto/')) {
@@ -65,7 +92,7 @@ const server = createServer((req, res) => {
     return;
   }
   res.setHeader('content-type', 'text/html');
-  res.end(html);
+  res.end(host.html);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
 const url = `http://127.0.0.1:${server.address().port}/`;
@@ -93,74 +120,103 @@ await page.addInitScript(() => {
 let exitCode = 0;
 const problem = (message) => { exitCode = 1; console.error(`PROBLEM: ${message}`); };
 
-try {
+const findLabFrame = async (timeoutMs) => {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    for (const frame of page.frames()) {
+      if (frame === page.mainFrame()) continue;
+      const found = await frame.evaluate(() => !!document.querySelector('[data-testid="security-lab"]')).catch(() => false);
+      if (found) return frame;
+    }
+    await page.waitForTimeout(200);
+  }
+  return null;
+};
+const messageLog = () => page.evaluate(() => Array.from(document.querySelectorAll('#message-log [data-message-type]'))
+  .map((entry) => `${entry.getAttribute('data-message-type')} ${(entry.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100)}`));
+const loadLab = async () => {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(500);
   await page.setInputFiles('#runtime-local-file', DIST);
+  return findLabFrame(20000);
+};
+const readRows = (frame) => frame.evaluate(() => Array.from(document.querySelectorAll('[data-testid="probe-row"]')).map((row) => ({
+  id: row.getAttribute('data-probe-id'),
+  status: row.getAttribute('data-status'),
+  observed: row.querySelector('[data-col="observed"]')?.textContent?.trim(),
+  evidence: row.querySelector('[data-col="evidence"]')?.textContent?.trim(),
+}))).catch(() => null);
+/** Screenshot the lab frame with the first of `ids` scrolled to the top of its viewport. */
+const shoot = async (frame, name, ids = []) => {
+  if (!SCREENSHOT_DIR) return;
+  await frame.evaluate((targets) => {
+    const row = targets.map((id) => document.querySelector(`[data-probe-id="${id}"]`)).find(Boolean);
+    if (row) row.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, 0);
+  }, ids).catch(() => undefined);
+  const element = await frame.frameElement();
+  await element.screenshot({ path: resolve(SCREENSHOT_DIR, `${name}.png`) });
+  console.log(`screenshot: ${name}.png`);
+};
 
-  const findLabFrame = async (timeoutMs) => {
-    const start = Date.now();
-    while (Date.now() - start < timeoutMs) {
-      for (const frame of page.frames()) {
-        if (frame === page.mainFrame()) continue;
-        const found = await frame.evaluate(() => !!document.querySelector('[data-testid="security-lab"]')).catch(() => false);
-        if (found) return frame;
-      }
-      await page.waitForTimeout(200);
+try {
+  for (const mode of LOCK_MODES) {
+    host = hostFor(mode);
+    console.log(`\n##### Paja nested-context lock: ${mode} #####`);
+    const frame = await loadLab();
+    if (!frame) {
+      problem(`[${mode}] lab frame never appeared`);
+      console.error(await messageLog());
+      continue;
     }
-    return null;
-  };
-  const messageLog = () => page.evaluate(() => Array.from(document.querySelectorAll('#message-log [data-message-type]'))
-    .map((entry) => `${entry.getAttribute('data-message-type')} ${(entry.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 100)}`));
-
-  const frame = await findLabFrame(20000);
-  if (!frame) {
-    problem('lab frame never appeared');
-    console.error(await messageLog());
-  } else {
     const start = Date.now();
     let busy = 1;
-    while (Date.now() - start < 60000 && busy > 0) {
+    while (Date.now() - start < 60000 && busy !== 0) {
       busy = await frame.evaluate(() => document.querySelectorAll(
         '[data-testid="probe-row"]:not([data-level="destructive"])[data-status="running"], [data-testid="probe-row"]:not([data-level="destructive"])[data-status="pending"]',
       ).length).catch(() => -1);
       if (busy === -1) break;
       await page.waitForTimeout(250);
     }
-    const rows = await frame.evaluate(() => Array.from(document.querySelectorAll('[data-testid="probe-row"]')).map((row) => ({
-      id: row.getAttribute('data-probe-id'),
-      status: row.getAttribute('data-status'),
-      observed: row.querySelector('[data-col="observed"]')?.textContent?.trim(),
-      evidence: row.querySelector('[data-col="evidence"]')?.textContent?.trim(),
-    }))).catch(() => null);
+    const rows = await readRows(frame);
     if (!rows) {
-      problem('lab frame vanished during run all (was the lab revoked?)');
+      problem(`[${mode}] lab frame vanished during run all (was the lab revoked?)`);
       console.error(await messageLog());
-    } else {
-      console.log(`\n=== Paja runtime-pointer (srcdoc): ${rows.length} rows ===`);
-      for (const row of rows) console.log(`${row.status.padEnd(8)} ${row.id.padEnd(30)} ${row.observed} :: ${row.evidence}`);
-      for (const row of rows.filter((candidate) => candidate.status === 'fail')) problem(`probe ${row.id} failed: ${row.evidence}`);
-      const revokedEarly = (await messageLog()).filter((line) => line.includes('paja.napplet.revoked'));
-      if (revokedEarly.length) problem(`Paja revoked the lab during run all: ${revokedEarly.join(' | ')}`);
+      continue;
+    }
+    console.log(`\n=== Paja runtime-pointer (srcdoc), lock ${mode}: ${rows.length} rows ===`);
+    for (const row of rows) console.log(`${row.status.padEnd(8)} ${row.id.padEnd(30)} ${row.observed} :: ${row.evidence}`);
+    for (const row of rows.filter((candidate) => candidate.status === 'fail')) problem(`[${mode}] probe ${row.id} failed: ${row.evidence}`);
+    if (mode === 'on') {
+      for (const row of rows.filter((candidate) => PREVENTION_IDS.includes(candidate.id) && candidate.status !== 'pass')) {
+        problem(`[${mode}] ${row.id} is ${row.status} with the nested-context lock on: ${row.evidence}`);
+      }
+    }
+    const revokedEarly = (await messageLog()).filter((line) => line.includes('paja.napplet.revoked'));
+    if (revokedEarly.length) problem(`[${mode}] Paja revoked the lab during run all: ${revokedEarly.join(' | ')}`);
+    await shoot(frame, `run-all-lock-${mode}-top`);
+    await shoot(frame, `run-all-lock-${mode}-runtime`, ['webrtc.removed']);
+    await shoot(frame, `run-all-lock-${mode}-adversarial`, ['child.prevent']);
 
-      // Destructive probes: each one ends the session on a compliant shell, so
-      // reload the host and the artifact before every id.
-      for (const id of DESTRUCTIVE_IDS) {
-        await page.goto(url, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(500);
-        await page.setInputFiles('#runtime-local-file', DIST);
-        const fresh = await findLabFrame(20000);
-        if (!fresh) { problem(`lab frame did not come back before ${id}`); continue; }
-        await fresh.waitForSelector(`[data-testid="run-probe-${id}"]`);
-        await fresh.click(`[data-testid="run-probe-${id}"]`).catch(() => undefined);
-        await page.waitForTimeout(2500);
-        const alive = await findLabFrame(500);
-        const revocations = (await messageLog()).filter((line) => line.includes('paja.napplet.revoked'));
-        const bannerSeen = (await Promise.all(page.frames().map((frame) => frame.evaluate((text) => document.body?.textContent?.includes(text) ?? false, BANNER).catch(() => false)))).some(Boolean);
-        console.log(`\ndestructive ${id}: frame alive=${!!alive}; banner=${bannerSeen}; revocations=${JSON.stringify(revocations)}`);
-        if (alive) problem(`lab still alive after ${id}; the shell did not revoke`);
-        if (bannerSeen) problem(`${id}: an unverified blob document is still rendering in the napplet frame`);
-        if (!revocations.some((line) => /window-message|second-hello|second-load|port-closed/.test(line))) problem(`${id}: no NIP-5D revocation reason logged`);
+    // Destructive probes: each one ends the session on a compliant shell, so
+    // reload the host and the artifact before every id.
+    for (const id of destructiveFor(mode)) {
+      const fresh = await loadLab();
+      if (!fresh) { problem(`[${mode}] lab frame did not come back before ${id}`); continue; }
+      await fresh.waitForSelector(`[data-testid="run-probe-${id}"]`);
+      await fresh.click(`[data-testid="run-probe-${id}"]`).catch(() => undefined);
+      await page.waitForTimeout(4000);
+      const alive = await findLabFrame(500);
+      const row = alive ? (await readRows(alive))?.find((candidate) => candidate.id === id) : null;
+      const revocations = (await messageLog()).filter((line) => line.includes('paja.napplet.revoked'));
+      const bannerSeen = (await Promise.all(page.frames().map((candidate) => candidate.evaluate((text) => document.body?.textContent?.includes(text) ?? false, BANNER).catch(() => false)))).some(Boolean);
+      console.log(`\ndestructive ${id} [lock ${mode}]: frame alive=${!!alive}; row=${row ? `${row.status} ${row.observed} :: ${row.evidence}` : 'n/a'}; banner=${bannerSeen}; revocations=${JSON.stringify(revocations)}`);
+      if (alive) await shoot(alive, `destructive-lock-${mode}-${id}`, [id]);
+      if (bannerSeen) problem(`[${mode}] ${id}: an unverified blob document is still rendering in the napplet frame`);
+      if (alive) {
+        if (row?.status !== 'pass') problem(`[${mode}] lab still alive after ${id} (${row?.status ?? 'no row'}: ${row?.evidence ?? ''}); the shell did not revoke`);
+      } else if (!revocations.some((line) => REVOCATION_REASON.test(line))) {
+        problem(`[${mode}] ${id}: no NIP-5D revocation reason logged`);
       }
     }
   }
