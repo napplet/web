@@ -28,6 +28,18 @@ test('NAP refresh is scheduled, manually recoverable, scoped to one draft review
   assert.doesNotMatch(content, /gh pr merge|publish-packages|publish-jsr|pull_request_target:/);
 });
 
+test('app store snapshot refresh is weekly, recoverable, validated, and scoped to one review PR', async () => {
+  const content = await readFile(new URL('../.github/workflows/refresh-showcase-apps.yml', import.meta.url), 'utf8');
+  assert.match(content, /cron: '29 6 \* \* 1'/);
+  assert.match(content, /workflow_dispatch:/);
+  assert.match(content, /run: pnpm test:showcase-refresh/);
+  assert.match(content, /git diff --quiet -I '"checkedAt":'/, 'a run that only moves checkedAt must not open a PR');
+  assert.match(content, /pnpm --filter "@napplet\/web\.\.\." build && pnpm --filter @napplet\/web test:unit/);
+  assert.match(content, /branch: chore\/showcase-apps-refresh/);
+  assert.match(content, /add-paths: \|\s*\n\s*apps\/web\/src\/data\/discovered-apps.json\s*$/);
+  assert.doesNotMatch(content, /draft: always-true|gh pr merge|pull_request_target:/);
+});
+
 test('JSR publication runs on every main push and supports manual recovery', () => {
   const triggers = workflow.split('\non:\n')[1]?.split('\nconcurrency:')[0];
   assert.ok(triggers, 'workflow must declare its triggers');
