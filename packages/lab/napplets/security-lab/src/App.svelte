@@ -9,12 +9,20 @@
     runAllOrder,
     countStatuses,
     countLevels,
+    markUnavailable,
+    partitionRows,
+    isUnavailable,
     type ProbeRow,
   } from './lib/runner';
+  import { inspectNamespace } from './lib/namespace';
   import { COLUMNS, DEFAULT_VISIBLE_COLUMNS, normalizeVisibleColumns, type ColumnId } from './lib/columns';
   import { loadPreferences, savePreferences, resolvePreferenceStore } from './lib/preferences';
 
-  let rows = $state<ProbeRow[]>(createRows(probeCatalog));
+  // NIP-5D §Runtime Domain Availability: presence of window.napplet.<domain> is the only signal.
+  // Probes needing a domain this shell does not expose cannot run here; they sink to the bottom.
+  const exposedDomains = new Set(inspectNamespace(window).domains);
+  let rows = $state<ProbeRow[]>(markUnavailable(createRows(probeCatalog), exposedDomains));
+  const sections = $derived(partitionRows(rows));
   let runningAll = $state(false);
   /** idle -> running -> done; `done` lets screenshot/e2e tooling wait for a settled table. */
   let runState = $state<'idle' | 'running' | 'done'>('idle');
@@ -44,7 +52,7 @@
 
   async function runProbe(id: string): Promise<void> {
     const row = rows.find((candidate) => candidate.id === id);
-    if (!row || row.status === 'running') return;
+    if (!row || row.status === 'running' || isUnavailable(row)) return;
     updateRow(id, {
       status: 'running',
       observed: 'Running',
@@ -108,6 +116,41 @@
   });
 </script>
 
+  {#snippet probeRow(row: ProbeRow, unavailable: boolean)}
+          <tr class:unavailable={unavailable} aria-disabled={unavailable || undefined} data-testid="probe-row" data-probe-id={row.id} data-status={row.status} data-level={row.level}>
+            {#if isVisible('run')}
+              <td class="col-run run-cell" data-col="run">
+                <button
+                  class="row-run"
+                  class:destructive={row.level === 'destructive'}
+                  onclick={() => runProbe(row.id)}
+                  disabled={unavailable || row.status === 'running' || (row.level === 'destructive' && runningAll)}
+                  title={row.level === 'destructive' ? 'Runs now. A compliant shell revokes and removes this napplet.' : undefined}
+                  data-testid="run-probe-{row.id}"
+                >run</button>
+              </td>
+            {/if}
+            {#if isVisible('status')}
+              <td class="col-status status-cell" data-col="status">
+                <span class="status status-{row.status}" aria-label={`Status: ${statusLabels[row.status]}`}>
+                  <span class="status-dot" aria-hidden="true"></span>
+                  <span>{statusLabels[row.status]}</span>
+                </span>
+              </td>
+            {/if}
+            {#if isVisible('probe')}<td class="col-probe" data-col="probe">{row.probe}</td>{/if}
+            {#if isVisible('observed')}<td class="col-observed" data-col="observed"><span class="value-chip value-observed">{row.observed}</span></td>{/if}
+            {#if isVisible('evidence')}<td class="col-evidence" data-col="evidence">{row.evidence}</td>{/if}
+            {#if isVisible('level')}<td class="col-level" data-col="level"><span class="level level-{row.level}">{levelLabels[row.level]}</span></td>{/if}
+            {#if isVisible('category')}<td class="col-category" data-col="category"><span class="meta-chip">{row.category}</span></td>{/if}
+            {#if isVisible('expected')}<td class="col-expected" data-col="expected">{row.expected}</td>{/if}
+            {#if isVisible('spec')}<td class="col-spec spec" data-col="spec">{row.spec}</td>{/if}
+            {#if isVisible('expectedResult')}<td class="col-expectedResult" data-col="expectedResult"><span class="value-chip value-expected">{row.expectedResult}</span></td>{/if}
+            {#if isVisible('severity')}<td class="col-severity" data-col="severity"><span class="severity severity-{row.severity}">{row.severity}</span></td>{/if}
+            {#if isVisible('ownerArea')}<td class="col-ownerArea" data-col="ownerArea">{row.ownerArea}</td>{/if}
+            {#if isVisible('lastRun')}<td class="col-lastRun" data-col="lastRun">{row.lastRun}</td>{/if}
+          </tr>
+  {/snippet}
 <main data-testid="security-lab" data-run-state={runState}>
   <header class="mast">
     <div class="actions">
@@ -189,47 +232,51 @@
         </tr>
       </thead>
       <tbody>
-        {#each rows as row (row.id)}
-          <tr data-testid="probe-row" data-probe-id={row.id} data-status={row.status} data-level={row.level}>
-            {#if isVisible('run')}
-              <td class="col-run run-cell" data-col="run">
-                <button
-                  class="row-run"
-                  class:destructive={row.level === 'destructive'}
-                  onclick={() => runProbe(row.id)}
-                  disabled={row.status === 'running' || (row.level === 'destructive' && runningAll)}
-                  title={row.level === 'destructive' ? 'Runs now. A compliant shell revokes and removes this napplet.' : undefined}
-                  data-testid="run-probe-{row.id}"
-                >run</button>
-              </td>
-            {/if}
-            {#if isVisible('status')}
-              <td class="col-status status-cell" data-col="status">
-                <span class="status status-{row.status}" aria-label={`Status: ${statusLabels[row.status]}`}>
-                  <span class="status-dot" aria-hidden="true"></span>
-                  <span>{statusLabels[row.status]}</span>
-                </span>
-              </td>
-            {/if}
-            {#if isVisible('probe')}<td class="col-probe" data-col="probe">{row.probe}</td>{/if}
-            {#if isVisible('observed')}<td class="col-observed" data-col="observed"><span class="value-chip value-observed">{row.observed}</span></td>{/if}
-            {#if isVisible('evidence')}<td class="col-evidence" data-col="evidence">{row.evidence}</td>{/if}
-            {#if isVisible('level')}<td class="col-level" data-col="level"><span class="level level-{row.level}">{levelLabels[row.level]}</span></td>{/if}
-            {#if isVisible('category')}<td class="col-category" data-col="category"><span class="meta-chip">{row.category}</span></td>{/if}
-            {#if isVisible('expected')}<td class="col-expected" data-col="expected">{row.expected}</td>{/if}
-            {#if isVisible('spec')}<td class="col-spec spec" data-col="spec">{row.spec}</td>{/if}
-            {#if isVisible('expectedResult')}<td class="col-expectedResult" data-col="expectedResult"><span class="value-chip value-expected">{row.expectedResult}</span></td>{/if}
-            {#if isVisible('severity')}<td class="col-severity" data-col="severity"><span class="severity severity-{row.severity}">{row.severity}</span></td>{/if}
-            {#if isVisible('ownerArea')}<td class="col-ownerArea" data-col="ownerArea">{row.ownerArea}</td>{/if}
-            {#if isVisible('lastRun')}<td class="col-lastRun" data-col="lastRun">{row.lastRun}</td>{/if}
-          </tr>
+        {#each sections.runnable as row (row.id)}
+          {@render probeRow(row, false)}
         {/each}
       </tbody>
+      {#if sections.unavailable.length}
+        <tbody class="unavailable-section" data-testid="unavailable-section">
+          <tr class="section-heading">
+            <th colspan={visibleColumns.length} scope="colgroup">
+              Can't run in this shell ({sections.unavailable.length})
+              <span>These tests need NAP domains this shell does not expose to the lab, so they were skipped. Load the lab in a shell that offers them to run these.</span>
+            </th>
+          </tr>
+          {#each sections.unavailable as row (row.id)}
+            {@render probeRow(row, true)}
+          {/each}
+        </tbody>
+      {/if}
     </table>
   </section>
 </main>
 
 <style>
+  tr.unavailable td {
+    filter: blur(1.5px);
+    opacity: 0.55;
+    user-select: none;
+  }
+  tr.unavailable:hover td,
+  tr.unavailable:focus-within td {
+    filter: none;
+  }
+  .section-heading th {
+    text-align: left;
+    padding: 18px 10px 8px;
+    font-weight: 700;
+    color: var(--lab-warning);
+    border-top: 2px solid var(--lab-warning);
+  }
+  .section-heading span {
+    display: block;
+    font-weight: 400;
+    color: var(--lab-text);
+    opacity: 0.75;
+    margin-top: 4px;
+  }
   :global(:root) {
     /* Fallback palette; NAP-THEME overrides the three base variables at runtime. */
     --lab-bg: #0f1115;

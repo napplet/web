@@ -39,6 +39,12 @@ export interface ProbeDefinition {
   spec: string;
   run: () => Promise<ProbeResult>;
   /**
+   * NAP domains the probe needs, at least one of which the shell must expose
+   * (NIP-5D §Runtime Domain Availability: presence of `window.napplet.<domain>`).
+   * When none is exposed the probe cannot run in this shell.
+   */
+  domains?: readonly string[];
+  /**
    * Destructive probes only: a check that can never trip revocation. When it
    * returns a result, that is the probe's final answer and "run all" records it
    * (e.g. the shell refused to create a child at all). When it returns null the

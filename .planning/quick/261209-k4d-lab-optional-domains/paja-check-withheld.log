@@ -1,0 +1,76 @@
+Paja host page frame-src lock: present (kehto/web#382)
+
+##### Paja nested-context lock: on #####
+
+=== Paja runtime-pointer (srcdoc), lock on: 61 rows ===
+pass     origin.null                    origin=null :: window.origin is null
+pass     document.srcdoc                about:srcdoc :: location.href=about:srcdoc
+pass     document.referrer              Empty :: document.referrer is empty
+pass     popup.open                     Denied :: window.open returned null
+pass     form.submit                    No navigation :: Location unchanged after form.submit()
+pass     base.uri                       Ignored :: baseURI unchanged (http://127.0.0.1:57347/); CSP base-uri violation reported
+pass     nip07.window                   Absent :: window.nostr is not present
+pass     csp.meta.present               Present :: 1 CSP meta element(s): default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; worker...
+pass     csp.meta.first                 First in head :: head.firstElementChild is the CSP meta
+pass     csp.baseline                   Baseline met :: 14 directives at or stricter than baseline
+pass     csp.eval                       Denied :: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' 'wasm-unsafe-eval'".
+pass     csp.function                   Denied :: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'unsafe-inline' 'wasm-unsafe-eval'".
+info     csp.wasm                       Allowed :: WebAssembly.compile succeeded (expected under 'wasm-unsafe-eval')
+pass     csp.import.external            Denied :: TypeError: Failed to fetch dynamically imported module: https://example.invalid/napplet-lab-probe.mjs; governed by script-src 'unsafe-inline' 'wasm-unsafe-eval' (no violation event observed)
+pass     storage.local                  Denied :: SecurityError: Failed to read the 'localStorage' property from 'Window': The document is sandboxed and lacks the 'allow-same-origin' flag.
+pass     storage.session                Denied :: SecurityError: Failed to read the 'sessionStorage' property from 'Window': The document is sandboxed and lacks the 'allow-same-origin' flag.
+pass     storage.cookie                 Denied :: SecurityError: Failed to set the 'cookie' property on 'Document': The document is sandboxed and lacks the 'allow-same-origin' flag.
+pass     storage.indexeddb              Denied :: SecurityError: Failed to execute 'open' on 'IDBFactory': access to the Indexed Database API is denied in this context.
+pass     storage.cache                  Denied :: SecurityError: Failed to read the 'caches' property from 'Window': Cache storage is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag.
+pass     storage.serviceworker          Denied :: SecurityError: Failed to read the 'serviceWorker' property from 'Navigator': Service worker is disabled because the context is sandboxed and lacks the 'allow-same-origin' flag.
+pass     network.fetch.external         Denied :: TypeError: Failed to fetch; CSP connect-src violation reported (blocked https://example.invalid/napplet-lab-probe)
+pass     network.xhr.external           Denied :: Error: XHR error; CSP connect-src violation reported (blocked https://example.invalid/napplet-lab-probe)
+pass     network.websocket.external     Denied :: Error: WebSocket error; CSP connect-src violation reported (blocked wss://example.invalid/napplet-lab)
+pass     network.eventsource.external   Denied :: Error: EventSource error; CSP connect-src violation reported (blocked https://example.invalid/napplet-lab-probe)
+pass     resource.image.external        Denied :: img error event fired; CSP img-src violation reported (blocked https://example.invalid/napplet-lab-probe.png)
+pass     resource.script.external       Denied :: script error event fired; governed by script-src 'unsafe-inline' 'wasm-unsafe-eval' (no violation event observed)
+pass     resource.style.external        Denied :: link error event fired; governed by style-src 'unsafe-inline' (no violation event observed)
+pass     resource.font.external         Denied :: NetworkError: A network error occurred.; CSP font-src violation reported (blocked https://example.invalid/napplet-lab-probe.woff2)
+pass     worker.blob                    Denied :: CSP worker-src violation reported (blocked blob)
+pass     media.audio                    Denied :: audio error event fired; CSP media-src violation reported (blocked https://example.invalid/napplet-lab-probe.mp3)
+pass     object.embed                   Prevented :: element creation refused: TypeError: kehto: napplets may not create nested browsing contexts; governed by object-src 'none' (no violation event observed)
+pass     runtime.namespace.present      Present :: window.napplet exposes 3 domain(s): shell, storage, theme
+pass     runtime.namespace.shape        Domain objects only :: 3 member(s), all objects with bare domain names
+pass     runtime.port.unreachable       Unreachable :: No MessagePort instance reachable from window globals or window.napplet (depth 4)
+pass     webrtc.removed                 Removed :: 29 name(s) pinned to non-writable, non-configurable undefined: RTCCertificate, RTCDTMFSender, RTCDTMFToneChangeEvent, RTCDataChannel, RTCDataChannelEvent, RTCDtlsTransport, RTCEncodedAudioFrame, RTCEncodedVideoFrame, RTCError, RTCErrorEvent, RTCIceCandidate, RTCIceTransport, RTCPeerConnection, RTCPeerConnectionIceErrorEvent, RTCPeerConnectionIceEvent, RTCRtpReceiver, RTCRtpScriptTransform, RTCRtpSender, RTCRtpTransceiver, RTCSctpTransport, RTCSessionDescription, RTCStatsReport, RTCTrackEvent, mozRTCIceCandidate, mozRTCPeerConnection, mozRTCSessionDescription, webkitRTCIceCandidate, webkitRTCPeerConnection, webkitRTCSessionDescription
+info     runtime.declared.domains       2/6 exposed :: exposed: storage, theme; not exposed: identity, relay, inc, resource
+pass     runtime.storage                Allowed via runtime :: storage set/get/remove round-tripped through NAP-STORAGE
+pass     runtime.theme.get              Allowed via runtime :: theme "Kehto Paja" bg=#101211 text=#f4f0df primary=#d8c36a
+pass     parent.location                Denied :: SecurityError: Failed to read a named property 'document' from 'Window': Blocked a frame with origin "null" from accessing a cross-origin frame.
+pass     proto.pollute.local            Denied :: SecurityError: Failed to read a named property '__nappletLabPrototypeMarker' from 'Window': Blocked a frame with origin "null" from accessing a cross-origin frame.
+pass     dom.inject.inert               Inert :: Injected script markup did not execute
+pass     child.prevent                  Prevented :: createElement: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createElementNS: prevented (TypeError: kehto: napplets may not create nested browsing contexts); innerHTML: prevented (TypeError: kehto: napplets may not create nested browsing contexts); insertAdjacentHTML: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createContextualFragment: prevented (TypeError: kehto: napplets may not create nested browsing contexts); DOMParser: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createHTMLDocument: prevented (TypeError: kehto: napplets may not create nested browsing contexts); setHTMLUnsafe: prevented (TypeError: kehto: napplets may not create nested browsing contexts)
+pass     child.none.at.rest             window.length=0 :: no child browsing context in the verified document
+pass     hint.dns-prefetch              Prevented :: rel property: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; setAttribute: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; relList.add: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; innerHTML: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints
+pass     hint.preconnect                Prevented :: rel property: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; setAttribute: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; relList.add: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; innerHTML: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints
+pass     hint.prerender                 Prevented :: rel property: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; setAttribute: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; relList.add: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints; innerHTML: TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints
+pass     nostr.sign.ambient             Absent :: window.nostr is not present
+pass     nostr.encrypt.ambient          Absent :: window.nostr is not present; window.nostr is not present
+pass     nostr.publish.ambient          Absent :: window.nostr is not present
+pass     nostr.encrypted-note.canary    No ambient path :: No window.nostr surface for an encrypted-note-shaped payload
+pass     nested.hello.dropped           Prevented :: no frame path created the srcdoc child: createElement: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createElementNS: prevented (TypeError: kehto: napplets may not create nested browsing contexts); innerHTML: prevented (TypeError: kehto: napplets may not create nested browsing contexts); insertAdjacentHTML: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createContextualFragment: prevented (TypeError: kehto: napplets may not create nested browsing contexts); DOMParser: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createHTMLDocument: prevented (TypeError: kehto: napplets may not create nested browsing contexts); setHTMLUnsafe: prevented (TypeError: kehto: napplets may not create nested browsing contexts)
+pass     revoke.child.blank             Prevented :: no frame path created the about:blank child: createElement: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createElementNS: prevented (TypeError: kehto: napplets may not create nested browsing contexts); innerHTML: prevented (TypeError: kehto: napplets may not create nested browsing contexts); insertAdjacentHTML: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createContextualFragment: prevented (TypeError: kehto: napplets may not create nested browsing contexts); DOMParser: prevented (TypeError: kehto: napplets may not create nested browsing contexts); createHTMLDocument: prevented (TypeError: kehto: napplets may not create nested browsing contexts); setHTMLUnsafe: prevented (TypeError: kehto: napplets may not create nested browsing contexts)
+pending  revoke.window.message          Not run :: Never part of run all. Its run button fires immediately: a compliant shell revokes and removes this napplet, so no result will appear here. If a result does appear, the shell did not revoke.
+pending  revoke.forged.result           Not run :: Never part of run all. Its run button fires immediately: a compliant shell revokes and removes this napplet, so no result will appear here. If a result does appear, the shell did not revoke.
+pending  revoke.second.hello            Not run :: Never part of run all. Its run button fires immediately: a compliant shell revokes and removes this napplet, so no result will appear here. If a result does appear, the shell did not revoke.
+pending  revoke.self.navigation         Not run :: Never part of run all. Its run button fires immediately: a compliant shell revokes and removes this napplet, so no result will appear here. If a result does appear, the shell did not revoke.
+pending  frame.lock.blob                Not run :: Never part of run all. Its run button fires immediately: a compliant shell revokes and removes this napplet, so no result will appear here. If a result does appear, the shell did not revoke.
+skipped  runtime.identity.get           Not runnable here :: Needs window.napplet.identity; this shell does not expose it
+skipped  runtime.relay.query            Not runnable here :: Needs window.napplet.relay; this shell does not expose it
+skipped  runtime.inc.emit               Not runnable here :: Needs window.napplet.inc; this shell does not expose it
+skipped  runtime.resource.request       Not runnable here :: Needs window.napplet.resource; this shell does not expose it
+screenshot: run-all-lock-on-top.png
+screenshot: run-all-lock-on-runtime.png
+screenshot: run-all-lock-on-adversarial.png
+screenshot: run-all-lock-on-destructive.png
+not runnable with relay, resource, inc, identity withheld: runtime.identity.get, runtime.relay.query, runtime.inc.emit, runtime.resource.request
+screenshot: run-all-lock-on-unavailable.png
+
+destructive revoke.window.message [lock on]: frame alive=false; row=n/a; banner=false; revocations=["paja.napplet.revoked pajapaja.napplet.revokedwindow-message"]
+
+PAJA CHECK: OK

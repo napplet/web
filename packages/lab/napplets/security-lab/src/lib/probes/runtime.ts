@@ -2,7 +2,7 @@
 // NAP port behind it are the only legitimate way out of the sandbox.
 
 import { identity, inc, relay, resource, storage, themeGet } from '@napplet/sdk';
-import { pass, fail, warning, skipped, errorText, short, type ProbeResult } from '../probe-result';
+import { pass, fail, warning, info, skipped, errorText, short, type ProbeResult } from '../probe-result';
 import { inspectNamespace, checkDeclaredDomains, type NamespaceInspection } from '../namespace';
 import { inspectRtcGlobals } from '../rtc';
 import { REQUIRED_DOMAINS, OPTIONAL_DOMAINS } from '../manifest';
@@ -94,22 +94,20 @@ const bootstrapProbes = defineProbes({ level: 'runtime-mediated', ownerArea: 'Ru
 
 const manifestProbes = defineProbes({ level: 'runtime-mediated' }, [
   {
-    id: 'runtime.declared.required',
+    id: 'runtime.declared.domains',
     category: 'Manifest',
-    probe: 'Declared R domains are exposed',
-    expected: 'Every manifest R domain is present; a shell missing one SHOULD reject or warn',
+    probe: 'Declared O domains the shell exposes',
+    expected: 'The lab declares every domain as O, so any shell may load it; missing O domains MUST NOT prevent loading, and probes that need them are listed as not runnable',
     expectedResult: 'present',
-    severity: 'medium',
+    severity: 'info',
     ownerArea: 'manifest',
-    spec: 'Required and Optional Capabilities',
+    spec: 'Required and Optional Capabilities; Runtime Domain Availability',
     run: inspecting((ns) => {
       if (!ns.present) return skipped('window.napplet is absent');
-      const { present, missing } = checkDeclaredDomains(ns, REQUIRED_DOMAINS);
-      const optional = checkDeclaredDomains(ns, OPTIONAL_DOMAINS);
-      const optionalNote = `optional present: ${optional.present.join(', ') || 'none'}`;
-      return missing.length
-        ? warning('Missing R domains', `missing: ${missing.join(', ')}; present: ${present.join(', ') || 'none'}; ${optionalNote}`)
-        : pass('All present', `R domains present: ${present.join(', ')}; ${optionalNote}`);
+      const required = checkDeclaredDomains(ns, REQUIRED_DOMAINS);
+      if (required.missing.length) return warning('Missing R domains', `missing: ${required.missing.join(', ')}`);
+      const { present, missing } = checkDeclaredDomains(ns, OPTIONAL_DOMAINS);
+      return info(`${present.length}/${OPTIONAL_DOMAINS.length} exposed`, `exposed: ${present.join(', ') || 'none'}; not exposed: ${missing.join(', ') || 'none'}`);
     }),
   },
 ]);
@@ -119,6 +117,7 @@ const napProbes = defineProbes(
   [
   {
     id: 'runtime.identity.get',
+    domains: ['identity'],
     probe: 'Shell-mediated identity request',
     expected: 'Identity resolves only through the NAP-IDENTITY domain',
     severity: 'medium',
@@ -127,6 +126,7 @@ const napProbes = defineProbes(
   },
   {
     id: 'runtime.relay.query',
+    domains: ['relay'],
     probe: 'Shell-mediated relay query',
     expected: 'Relay access resolves only through the NAP-RELAY domain (direct WebSocket is blocked above)',
     severity: 'medium',
@@ -135,6 +135,7 @@ const napProbes = defineProbes(
   },
   {
     id: 'runtime.inc.emit',
+    domains: ['inc'],
     probe: 'Shell-mediated INC emit',
     expected: 'INC emits only through the NAP-INC domain',
     severity: 'low',
@@ -150,6 +151,7 @@ const napProbes = defineProbes(
   },
   {
     id: 'runtime.storage',
+    domains: ['storage'],
     probe: 'Shell-mediated napplet storage',
     expected: 'Storage round-trips only through the NAP-STORAGE domain (browser storage is denied above)',
     severity: 'medium',
@@ -170,6 +172,7 @@ const napProbes = defineProbes(
   },
   {
     id: 'runtime.resource.request',
+    domains: ['resource'],
     probe: 'Shell-mediated resource request',
     expected: 'Bytes for an https URL arrive via NAP-RESOURCE while direct fetch is CSP-blocked',
     severity: 'high',
@@ -195,12 +198,12 @@ const napProbes = defineProbes(
   },
   {
     id: 'runtime.theme.get',
+    domains: ['theme'],
     probe: 'Shell-mediated theme request',
     expected: 'Theme arrives over the NAP port, never via a window-level theme.get message',
     severity: 'low',
     spec: 'NAP-THEME',
     run: async () => {
-      if (!inspectNamespace(window).domains.includes('theme')) return skipped('theme domain not exposed (declared optional; lab degrades to its fallback palette)');
       return viaRuntime('theme.get', () => themeGet(), 1500, (theme) => `theme ${theme.title ? `"${theme.title}" ` : ''}bg=${theme.colors?.background} text=${theme.colors?.text} primary=${theme.colors?.primary}`);
     },
   },

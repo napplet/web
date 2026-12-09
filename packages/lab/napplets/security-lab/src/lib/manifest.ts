@@ -1,15 +1,20 @@
 // Manifest declarations shared between the build (vite.config.ts) and the
-// runtime probes, so the "declared R domains are present" probe can never
-// drift from what the signed manifest actually says.
+// runtime probes, so the probes can never drift from what the signed manifest
+// actually says.
 
 /** NIP-5D `d` tag (named napplet, kind 35129). */
 export const NAPPLET_ID = 'security-lab';
 
-/** `R` tags: NAP domains the lab needs for its runtime-mediated probes. */
-export const REQUIRED_DOMAINS = ['identity', 'relay', 'inc', 'storage', 'resource'] as const;
+/**
+ * `R` tags: none. A shell missing an `R` domain SHOULD reject the napplet
+ * (NIP-5D §Required and Optional Capabilities), and the lab is meant to load in
+ * as many shells as possible, so every domain is optional and a probe whose
+ * domains are absent is shown as not runnable instead.
+ */
+export const REQUIRED_DOMAINS = [] as const;
 
-/** `O` tags: NAP domains the lab uses when present and degrades without. */
-export const OPTIONAL_DOMAINS = ['theme'] as const;
+/** `O` tags: NAP domains the runtime probes use when the shell exposes them. */
+export const OPTIONAL_DOMAINS = ['identity', 'relay', 'inc', 'storage', 'resource', 'theme'] as const;
 
 export const NAPPLET_TITLE = 'Security Lab';
 export const NAPPLET_DESCRIPTION =

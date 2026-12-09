@@ -54,8 +54,38 @@ export async function executeRunAllStep(row: Pick<ProbeRow, 'run' | 'level' | 'p
   return patch.status === 'pending' ? { ...patch, lastRun: '-' } : patch;
 }
 
+/**
+ * Why a probe cannot run in this shell, or null when it can: it needs at least
+ * one of its NAP domains and the shell exposes none of them.
+ */
+export function unavailableReason(definition: Pick<ProbeDefinition, 'domains'>, exposed: ReadonlySet<string>): string | null {
+  const domains = definition.domains ?? [];
+  if (!domains.length || domains.some((domain) => exposed.has(domain))) return null;
+  const names = domains.map((domain) => `window.napplet.${domain}`);
+  return `Needs ${names.length === 1 ? names[0] : `one of ${names.join(', ')}`}; this shell does not expose ${names.length === 1 ? 'it' : 'any of them'}`;
+}
+
+export const UNAVAILABLE_OBSERVED = 'Not runnable here';
+
+/** Mark every probe whose domains the shell does not expose as skipped, with the reason. */
+export function markUnavailable(rows: readonly ProbeRow[], exposed: ReadonlySet<string>): ProbeRow[] {
+  return rows.map((row) => {
+    const reason = unavailableReason(row, exposed);
+    return reason ? { ...row, status: 'skipped', observed: UNAVAILABLE_OBSERVED, evidence: reason } : row;
+  });
+}
+
+export function isUnavailable(row: Pick<ProbeRow, 'observed' | 'status'>): boolean {
+  return row.status === 'skipped' && row.observed === UNAVAILABLE_OBSERVED;
+}
+
+/** Runnable rows first, in catalog order; then the rows this shell cannot run. */
+export function partitionRows<T extends Pick<ProbeRow, 'observed' | 'status'>>(rows: readonly T[]): { runnable: T[]; unavailable: T[] } {
+  return { runnable: rows.filter((row) => !isUnavailable(row)), unavailable: rows.filter(isUnavailable) };
+}
+
 export function runAllOrder(rows: readonly ProbeRow[]): string[] {
-  return rows.filter(isRunAllEligible).map((row) => row.id);
+  return rows.filter((row) => isRunAllEligible(row) && !isUnavailable(row)).map((row) => row.id);
 }
 
 export interface Clock {
