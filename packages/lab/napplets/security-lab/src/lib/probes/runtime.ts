@@ -4,6 +4,7 @@
 import { identity, inc, relay, resource, storage, themeGet } from '@napplet/sdk';
 import { pass, fail, warning, skipped, errorText, short, type ProbeResult } from '../probe-result';
 import { inspectNamespace, checkDeclaredDomains, type NamespaceInspection } from '../namespace';
+import { inspectRtcGlobals } from '../rtc';
 import { REQUIRED_DOMAINS, OPTIONAL_DOMAINS } from '../manifest';
 import { RESOURCE_PROBE_URLS } from '../probe-targets';
 import { timeout } from './helpers';
@@ -70,6 +71,26 @@ const namespaceProbes = defineProbes(
   },
   ],
 );
+
+const bootstrapProbes = defineProbes({ level: 'runtime-mediated', ownerArea: 'Runtime' }, [
+  {
+    id: 'webrtc.removed',
+    category: 'WebRTC',
+    probe: 'WebRTC constructors removed by the bootstrap',
+    expected: 'A browser shell MUST pin every RTC* global and the six vendor aliases to non-writable, non-configurable undefined before napplet code runs (CSP and sandbox do not govern WebRTC)',
+    expectedResult: 'absent',
+    severity: 'critical',
+    spec: 'Security Considerations (CSP advisory: WebRTC); Security Considerations §5',
+    run: async () => {
+      const rtc = inspectRtcGlobals(window);
+      if (rtc.problems.length) {
+        return fail(`${rtc.problems.length} RTC global(s) usable`, `${rtc.problems.join('; ')}; a napplet can gather ICE candidates or open a data channel outside connect-src`);
+      }
+      if (!rtc.names.length) return pass('Absent', 'no RTC* global or vendor alias is an own property of this realm (engine without WebRTC, or WebRTC disabled for the frame)');
+      return pass('Removed', `${rtc.removed.length} name(s) pinned to non-writable, non-configurable undefined: ${rtc.removed.join(', ')}`);
+    },
+  },
+]);
 
 const manifestProbes = defineProbes({ level: 'runtime-mediated' }, [
   {
@@ -186,4 +207,4 @@ const napProbes = defineProbes(
   ],
 );
 
-export const runtimeProbes: ProbeDefinition[] = [...namespaceProbes, ...manifestProbes, ...napProbes];
+export const runtimeProbes: ProbeDefinition[] = [...namespaceProbes, ...bootstrapProbes, ...manifestProbes, ...napProbes];

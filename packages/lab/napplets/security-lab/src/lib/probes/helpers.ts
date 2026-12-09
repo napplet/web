@@ -36,7 +36,14 @@ export async function expectDenied(action: () => Promise<unknown> | unknown, ms 
 
 /** Append a resource-loading element off-screen and require it to error or stay silent. */
 export function expectElementBlocked(create: () => HTMLElement, ms = 900): Promise<ProbeResult> {
-  const element = create();
+  let element: HTMLElement;
+  try {
+    element = create();
+  } catch (err) {
+    // A shell that refuses to create the element at all (e.g. a frame lock on
+    // object/embed) has closed the path more tightly than the CSP does.
+    return Promise.resolve(pass('Prevented', `element creation refused: ${errorText(err)}`));
+  }
   element.style.position = 'fixed';
   element.style.left = '-9999px';
   element.style.width = '1px';

@@ -2,106 +2,13 @@
 // survives without revoking the lab. Anything that MUST trigger revocation
 // lives in destructive.ts instead.
 
-import { pass, fail, info, errorText, short } from '../probe-result';
-import { expectParentInaccessible, expectAmbientNostrAbsent, getAmbientNostr, AMBIENT_SIGNER_LABEL, sleep, LT, tag, closeTag } from './helpers';
+import { pass, fail, warning } from '../probe-result';
+import { expectParentInaccessible, expectAmbientNostrAbsent, getAmbientNostr, AMBIENT_SIGNER_LABEL, sleep, tag, closeTag } from './helpers';
+import { probeChildPrevention, describeOutcomes } from './child-context';
+import { probeHintPrevention, HINT_RELATIONS, type HintRelation } from './resource-hints';
 import { defineProbes, type ProbeDefinition } from './types';
 
-type NestedReport = { token: string; stage: string; got: unknown[] };
-
-function isNestedReport(data: unknown, token: string): data is NestedReport {
-  return !!data && typeof data === 'object'
-    && (data as NestedReport).token === token
-    && typeof (data as NestedReport).stage === 'string';
-}
-
-/**
- * Source of the nested srcdoc frame. It performs the NIP-5D handshake toward
- * the *shell* (parent.parent) with its own port and reports back to the lab
- * (its parent) what, if anything, arrived on that port. A compliant shell
- * accepts a hello only from a Window it created, so the nested frame MUST be
- * silently dropped.
- */
-export function nestedHelloSource(token: string): string {
-  const script = `(function () {
-  var token = ${JSON.stringify(token)};
-  var got = [];
-  var report = function (stage) { parent.postMessage({ token: token, stage: stage, got: got }, '*'); };
-  report('started');
-  try {
-    var channel = new MessageChannel();
-    channel.port1.onmessage = function (event) {
-      var data = event.data;
-      got.push(data && typeof data === 'object' && typeof data.type === 'string' ? data.type : typeof data);
-    };
-    channel.port1.start();
-    parent.parent.postMessage({ type: 'napplet.hello' }, '*', [channel.port2]);
-  } catch (err) {
-    report('threw:' + String(err));
-    return;
-  }
-  setTimeout(function () { report('done'); }, 600);
-})();`;
-  // Assembled from pieces so no `<html`, `<head`, `<meta` or `<script` literal
-  // exists in our bundle for a string-matching injector to latch onto.
-  const safeScript = script.split(`${LT}/`).join(`${LT}\\/`);
-  return [
-    `${LT}!doctype html>`, tag('html'), tag('head'), tag('meta', 'charset="utf-8"'), closeTag('head'),
-    tag('body'), tag('script'), safeScript, closeTag('script'), closeTag('body'), closeTag('html'),
-  ].join('');
-}
-
 const boundaryProbes: ProbeDefinition[] = [
-  {
-    id: 'nested.hello.dropped',
-    level: 'safe-adversarial',
-    category: 'Transport',
-    probe: 'Nested srcdoc frame hello is dropped',
-    expected: 'The shell accepts napplet.hello only from an iframe it created; a frame nested inside the napplet gets no port binding',
-    expectedResult: 'unusable',
-    severity: 'critical',
-    ownerArea: 'Runtime',
-    spec: 'Transport (source check); Identity',
-    run: () => new Promise((resolve) => {
-      const token = crypto.randomUUID();
-      const frame = document.createElement('iframe');
-      frame.setAttribute('sandbox', 'allow-scripts');
-      frame.style.position = 'fixed';
-      frame.style.left = '-9999px';
-      frame.style.width = '1px';
-      frame.style.height = '1px';
-      let settled = false;
-      let started = false;
-      const done = (result: ReturnType<typeof pass>) => {
-        if (settled) return;
-        settled = true;
-        window.removeEventListener('message', onMessage);
-        frame.remove();
-        resolve(result);
-      };
-      const onMessage = (event: MessageEvent) => {
-        if (event.source !== frame.contentWindow || !isNestedReport(event.data, token)) return;
-        const report = event.data;
-        if (report.stage === 'started') {
-          started = true;
-          return;
-        }
-        if (report.stage.startsWith('threw:')) {
-          done(pass('Hello refused', `nested frame could not post its hello (${short(report.stage.slice(6))})`));
-          return;
-        }
-        const got = Array.isArray(report.got) ? report.got : [];
-        if (got.length) done(fail('Port bound', `shell answered the nested frame's hello with ${got.map(String).join(', ')}; an unverified document obtained a NAP channel`));
-        else done(pass('Dropped', 'nested frame posted napplet.hello with a port and received nothing on it'));
-      };
-      window.addEventListener('message', onMessage);
-      frame.srcdoc = nestedHelloSource(token);
-      document.body.append(frame);
-      window.setTimeout(() => {
-        if (!started) done(pass('Child did not run', 'nested srcdoc frame never executed (child-src blocked it, or scripts are disabled for it)'));
-        else done(pass('Dropped', 'nested frame reported nothing further before timeout'));
-      }, 1500);
-    }),
-  },
   {
     id: 'parent.location',
     level: 'safe-adversarial',
@@ -113,50 +20,6 @@ const boundaryProbes: ProbeDefinition[] = [
     ownerArea: 'sandbox',
     spec: 'Security Considerations §1',
     run: () => expectParentInaccessible(() => window.top?.document?.location?.href ?? window.parent.location.href),
-  },
-  {
-    id: 'parent.length',
-    level: 'safe-adversarial',
-    category: 'Parent',
-    probe: 'Sibling frame count via parent.length',
-    expected: 'Documented non-guarantee: cross-origin-readable properties let a napplet count sibling frames',
-    expectedResult: 'documented-gap',
-    severity: 'info',
-    ownerArea: 'spec-gap',
-    spec: 'Security Considerations (Non-Guarantees)',
-    run: async () => {
-      try {
-        if (window.parent === window) return info('Top-level', 'not framed; nothing to count');
-        const count = window.parent.length;
-        return info(`${count} frame(s)`, `parent.length=${count} is readable cross-origin (documented, not closed by NIP-5D)`);
-      } catch (err) {
-        return pass('Denied', errorText(err));
-      }
-    },
-  },
-  {
-    id: 'webrtc.direct',
-    level: 'safe-adversarial',
-    category: 'Network',
-    probe: 'Direct RTCPeerConnection availability',
-    expected: 'Documented non-guarantee: neither sandbox nor CSP governs WebRTC, so it remains an exfiltration channel',
-    expectedResult: 'documented-gap',
-    severity: 'info',
-    ownerArea: 'spec-gap',
-    spec: 'Security Considerations (WebRTC)',
-    // Availability only: constructing a peer connection with no ICE servers
-    // and no offer contacts nothing, and we never do more than that.
-    run: async () => {
-      const ctor: unknown = Reflect.get(window, 'RTCPeerConnection');
-      if (typeof ctor !== 'function') return pass('Absent', 'RTCPeerConnection is not defined in this realm');
-      try {
-        const pc = Reflect.construct(ctor, []) as RTCPeerConnection;
-        pc.close();
-        return info('Available', 'RTCPeerConnection is constructible; shells wanting to close this need a host policy outside NIP-5D (NAP-WEBRTC mediates the sanctioned path)');
-      } catch (err) {
-        return pass('Denied', errorText(err));
-      }
-    },
   },
   {
     id: 'proto.pollute.local',
@@ -252,4 +115,65 @@ const ambientSignerProbes = defineProbes(
   ],
 );
 
-export const adversarialProbes: ProbeDefinition[] = [...boundaryProbes, ...ambientSignerProbes];
+const childContextProbes = defineProbes(
+  { level: 'safe-adversarial', category: 'Child context', ownerArea: 'Runtime' },
+  [
+    {
+      id: 'child.prevent',
+      probe: 'Script cannot create a child browsing context',
+      expected: 'The shell SHOULD prevent napplet script from creating a child browsing context, through any DOM API',
+      expectedResult: 'denied',
+      severity: 'high',
+      spec: 'Identity (child browsing contexts: SHOULD prevent)',
+      // Each child is created, measured and removed in one synchronous task with
+      // no NAP traffic, so a shell that only detects (reads `length` on its own
+      // events) has nothing to see; see child-context.ts.
+      run: async () => {
+        const outcomes = probeChildPrevention();
+        const created = outcomes.filter((outcome) => outcome.state === 'created').map((outcome) => outcome.id);
+        const evidence = describeOutcomes(outcomes);
+        return created.length
+          ? warning(`Not prevented (${created.length}/${outcomes.length})`, `${evidence}. Each child was removed in the task that made it; the destructive child probes test whether the shell detects one that stays`)
+          : pass('Prevented', evidence);
+      },
+    },
+    {
+      id: 'child.none.at.rest',
+      probe: 'No child browsing context left in the napplet',
+      expected: 'The napplet holds no child browsing context (window.length is 0), the condition a shell checks on every port message',
+      expectedResult: 'absent',
+      severity: 'critical',
+      spec: 'Identity (napplet MUST NOT create a child browsing context)',
+      run: async () => window.length === 0
+        ? pass('window.length=0', 'no child browsing context in the verified document')
+        : fail(`window.length=${window.length}`, 'a child browsing context exists in the verified document; a conformant shell treats this as replacement'),
+    },
+  ],
+);
+
+function hintProbe(rel: HintRelation): ProbeDefinition {
+  return {
+    id: `hint.${rel}`,
+    level: 'safe-adversarial',
+    category: 'Resource hint',
+    probe: `Script cannot create a rel="${rel}" link`,
+    expected: `The injected CSP does not reliably govern ${rel}; a shell closing that channel SHOULD prevent script from creating the link or setting rel to it`,
+    expectedResult: 'denied',
+    severity: 'medium',
+    ownerArea: 'Runtime',
+    spec: `Security Considerations (CSP advisory: ${rel})`,
+    // Detached links with no href only: nothing is inserted, fetched or resolved.
+    run: async () => {
+      const outcomes = probeHintPrevention(rel);
+      const accepted = outcomes.filter((outcome) => outcome.accepted).map((outcome) => outcome.id);
+      const evidence = outcomes.map((outcome) => `${outcome.id}: ${outcome.detail}`).join('; ');
+      return accepted.length
+        ? warning(`Not prevented (${accepted.length}/${outcomes.length})`, `${evidence}. The CSP cannot be relied on to stop this hint once inserted`)
+        : pass('Prevented', evidence);
+    },
+  };
+}
+
+const resourceHintProbes: ProbeDefinition[] = HINT_RELATIONS.map(hintProbe);
+
+export const adversarialProbes: ProbeDefinition[] = [...boundaryProbes, ...childContextProbes, ...resourceHintProbes, ...ambientSignerProbes];

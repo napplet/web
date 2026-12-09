@@ -67,6 +67,13 @@ describe('evaluateCsp', () => {
     expect(deviations).not.toContain('connect-src');
   });
 
+  it("fails an unset connect-src with no default-src fallback as a MUST violation", () => {
+    const findings = evaluateCsp(parseCsp("script-src 'unsafe-inline'; img-src data:"));
+    const connect = findings.find((finding) => finding.directive === 'connect-src');
+    expect(connect?.level).toBe('violation');
+    expect(summarizeCsp(findings).violations.map((finding) => finding.directive)).toContain('connect-src');
+  });
+
   it('accepts exact connect-src origin grants and rejects wildcards or schemes', () => {
     const exact = evaluateCsp(parseCsp(BASELINE.replace("connect-src 'none'", 'connect-src https://api.example.com')));
     expect(exact.find((finding) => finding.directive === 'connect-src')?.level).toBe('ok');

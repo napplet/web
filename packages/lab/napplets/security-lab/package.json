@@ -29,8 +29,8 @@
     "svelte": "^5.57.3"
   },
   "devDependencies": {
-    "@kehto/cli": "0.7.0",
-    "@kehto/paja": "0.34.0",
+    "@kehto/cli": "0.8.5",
+    "@kehto/paja": "0.41.3",
     "@napplet/conformance": "workspace:*",
     "@napplet/conformance-cli": "workspace:*",
     "@napplet/vite-plugin": "workspace:*",

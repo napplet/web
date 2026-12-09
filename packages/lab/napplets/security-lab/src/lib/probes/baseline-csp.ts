@@ -1,5 +1,7 @@
-// The NIP-5D CSP advisory: a shell SHOULD inject a meta policy first in head,
-// and MUST NOT substitute 'unsafe-eval' for 'wasm-unsafe-eval'.
+// The NIP-5D CSP advisory: a shell MUST inject a meta policy as the first
+// element in head with connect-src 'none' (unless a host policy grants exact
+// origins), and MUST NOT substitute 'unsafe-eval' for 'wasm-unsafe-eval'. The
+// rest of the baseline is a SHOULD-level conservative example.
 
 import { pass, warning, fail, info, errorText, short } from '../probe-result';
 import { inspectCspMeta, evaluateCsp, summarizeCsp, describeFindings, type CspMetaInspection } from '../csp';
@@ -9,10 +11,10 @@ import { defineProbes, type ProbeDefinition } from './types';
 // Smallest valid WebAssembly module: magic + version, no sections.
 const EMPTY_WASM = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
 
-/** Shared preamble for the probes that inspect the injected policy. */
+/** Shared preamble for the probes that inspect the injected policy. A missing policy is a MUST violation. */
 async function withCspMeta(evaluate: (meta: CspMetaInspection) => ReturnType<typeof pass>, absent: string): Promise<ReturnType<typeof pass>> {
   const meta = inspectCspMeta(document);
-  return meta.present ? evaluate(meta) : warning(absent === 'none' ? 'No CSP' : 'Absent', absent === 'none' ? 'No policy present' : absent);
+  return meta.present ? evaluate(meta) : fail(absent === 'none' ? 'No CSP' : 'Absent', absent === 'none' ? 'No policy present' : absent);
 }
 
 export const cspProbes: ProbeDefinition[] = defineProbes(
@@ -21,7 +23,7 @@ export const cspProbes: ProbeDefinition[] = defineProbes(
     {
       id: 'csp.meta.present',
       probe: 'Shell-injected CSP meta exists',
-      expected: 'A srcdoc document has no HTTP headers, so the shell SHOULD inject a meta CSP',
+      expected: 'A srcdoc document has no HTTP headers, so the shell MUST inject a meta CSP',
       expectedResult: 'present',
       run: () => withCspMeta(
         (meta) => pass('Present', `${meta.count} CSP meta element(s): ${short(meta.content)}`),
@@ -31,19 +33,19 @@ export const cspProbes: ProbeDefinition[] = defineProbes(
     {
       id: 'csp.meta.first',
       probe: 'CSP meta precedes every other head element',
-      expected: 'The policy SHOULD be the first element in head so nothing is parsed before it applies',
+      expected: 'The policy MUST be the first element in head, before any napplet-controlled resource or script is parsed',
       expectedResult: 'present',
       run: () => withCspMeta((meta) => {
         const first = document.head?.firstElementChild;
         return meta.first
           ? pass('First in head', 'head.firstElementChild is the CSP meta')
-          : warning('Not first', `head.firstElementChild is <${first?.tagName.toLowerCase() ?? 'none'}>; content before the policy is parsed unrestricted`);
+          : fail('Not first', `head.firstElementChild is <${first?.tagName.toLowerCase() ?? 'none'}>; content before the policy is parsed unrestricted`);
       }, 'none'),
     },
     {
       id: 'csp.baseline',
       probe: 'Policy matches the NIP-5D baseline',
-      expected: "Every baseline directive is 'none' or stricter; 'unsafe-eval' is never present",
+      expected: "connect-src is 'none' (or exact host-granted origins) and 'unsafe-eval' is never present; every other baseline directive is 'none' or stricter",
       expectedResult: 'present',
       run: () => withCspMeta((meta) => {
         const summary = summarizeCsp(evaluateCsp(meta.policy));
