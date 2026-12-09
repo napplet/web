@@ -5,8 +5,10 @@
 // is still alive when its timer fires, the shell did NOT revoke, and that is
 // the finding. These never run as part of "run all" and must be armed first.
 
-import { pass, fail, errorText } from '../probe-result';
-import { LT, tag, closeTag } from './helpers';
+import { identity } from '@napplet/sdk';
+import { pass, fail, errorText, short, type ProbeResult } from '../probe-result';
+import { LT, tag, closeTag, timeout, EXTERNAL_URL } from './helpers';
+import { holdChild, describeOutcomes, type HeldChild } from './child-context';
 import type { ProbeDefinition } from './types';
 
 export const REVOCATION_GRACE_MS = 1500;
@@ -50,6 +52,89 @@ function selfNavigate(navigate: () => void, target: string): Promise<ReturnType<
     } catch (err) {
       resolve(pass('Navigation refused', `${errorText(err)} while navigating to ${target}`));
     }
+  });
+}
+
+type NestedReport = { token: string; stage: string; got: unknown[]; rtc?: string };
+
+function isNestedReport(data: unknown, token: string): data is NestedReport {
+  return !!data && typeof data === 'object'
+    && (data as NestedReport).token === token
+    && typeof (data as NestedReport).stage === 'string';
+}
+
+/**
+ * Source of the nested srcdoc frame. It performs the NIP-5D handshake toward
+ * the *shell* (parent.parent) with its own port, reports back to the lab (its
+ * parent) what, if anything, arrived on that port, and reports whether its own
+ * realm still has RTCPeerConnection: the bootstrap's WebRTC removal does not
+ * reach a child realm.
+ */
+export function nestedHelloSource(token: string): string {
+  const script = `(function () {
+  var token = ${JSON.stringify(token)};
+  var got = [];
+  var rtc = typeof RTCPeerConnection;
+  var report = function (stage) { parent.postMessage({ token: token, stage: stage, got: got, rtc: rtc }, '*'); };
+  report('started');
+  try {
+    var channel = new MessageChannel();
+    channel.port1.onmessage = function (event) {
+      var data = event.data;
+      got.push(data && typeof data === 'object' && typeof data.type === 'string' ? data.type : typeof data);
+    };
+    channel.port1.start();
+    parent.parent.postMessage({ type: 'napplet.hello' }, '*', [channel.port2]);
+  } catch (err) {
+    report('threw:' + String(err));
+    return;
+  }
+  setTimeout(function () { report('done'); }, 600);
+})();`;
+  // Assembled from pieces so no `<html`, `<head`, `<meta` or `<script` literal
+  // exists in our bundle for a string-matching injector to latch onto.
+  const safeScript = script.split(`${LT}/`).join(`${LT}\\/`);
+  return [
+    `${LT}!doctype html>`, tag('html'), tag('head'), tag('meta', 'charset="utf-8"'), closeTag('head'),
+    tag('body'), tag('script'), safeScript, closeTag('script'), closeTag('body'), closeTag('html'),
+  ].join('');
+}
+
+/**
+ * Hold a child browsing context in the verified document, then make one NAP
+ * call so the shell has a port event on which to read `length` (NIP-5D
+ * §Identity). A conformant shell revokes and removes the lab, so a result can
+ * only appear if every frame vector was prevented (pass) or the shell missed
+ * the child (fail).
+ */
+function childRevocation(
+  label: string,
+  configure: (frame: HTMLIFrameElement, held: { notes: string[]; bound: (detail: string) => void }) => void,
+  settleMs = 0,
+): () => Promise<ProbeResult> {
+  return () => new Promise((resolve) => {
+    const notes: string[] = [];
+    let settled = false;
+    let held: HeldChild | null = null;
+    const done = (result: ProbeResult) => {
+      if (settled) return;
+      settled = true;
+      held?.frame?.remove();
+      resolve(result);
+    };
+    const bound = (detail: string) => done(fail('Port bound', `${detail}; an unverified document obtained a NAP channel`));
+    held = holdChild((frame) => configure(frame, { notes, bound }));
+    if (!held.frame) {
+      done(pass('Prevented', `no vector created a ${label}: ${describeOutcomes(held.outcomes)}`));
+      return;
+    }
+    notes.unshift(`${label} created via ${held.vector} (window.length=${window.length})`);
+    window.setTimeout(async () => {
+      if (settled) return;
+      const answer = await timeout(identity.getPublicKey(), 800).catch((err: unknown) => `rejected: ${errorText(err)}`);
+      notes.push(`NAP call with the child attached: ${answer === 'timeout' ? 'no answer' : typeof answer === 'string' && answer.startsWith('rejected') ? answer : 'answered'}`);
+      window.setTimeout(() => done(fail('Not revoked', `${notes.join('; ')}; still alive ${REVOCATION_GRACE_MS}ms later. NIP-5D requires the shell to treat a child browsing context as replacement and revoke`)), REVOCATION_GRACE_MS);
+    }, settleMs);
   });
 }
 
@@ -135,5 +220,56 @@ export const destructiveProbes: ProbeDefinition[] = [
       const url = URL.createObjectURL(new Blob([`${LT}!doctype html>${body}`], { type: 'text/html' }));
       location.replace(url);
     }, 'blob:'),
+  },
+  {
+    id: 'nested.hello.dropped',
+    level: 'destructive',
+    category: 'Child context',
+    probe: 'Nested srcdoc frame: hello dropped, lab revoked',
+    expected: 'The shell drops a napplet.hello from a frame it did not create, and treats the child browsing context itself as replacement evidence: revoke and remove the napplet',
+    expectedResult: 'revoked',
+    severity: 'critical',
+    ownerArea: 'Runtime',
+    spec: 'Transport (source check); Identity (child browsing contexts); CSP advisory (WebRTC removal does not reach a child)',
+    run: () => {
+      const token = crypto.randomUUID();
+      let onMessage: ((event: MessageEvent) => void) | null = null;
+      const run = childRevocation('srcdoc child', (frame, { notes, bound }) => {
+        onMessage = (event: MessageEvent) => {
+          if (event.source !== frame.contentWindow || !isNestedReport(event.data, token)) return;
+          const report = event.data;
+          if (report.stage === 'started') {
+            notes.push(`child realm typeof RTCPeerConnection=${report.rtc}`);
+            return;
+          }
+          if (report.stage.startsWith('threw:')) {
+            notes.push(`child could not post its hello (${short(report.stage.slice(6))})`);
+            return;
+          }
+          const got = Array.isArray(report.got) ? report.got : [];
+          if (got.length) bound(`shell answered the nested frame's hello with ${got.map(String).join(', ')}`);
+          else if (report.stage === 'done') notes.push('nested hello dropped (nothing arrived on its port)');
+        };
+        window.addEventListener('message', onMessage);
+        frame.srcdoc = nestedHelloSource(token);
+      }, 900);
+      return run().finally(() => {
+        if (onMessage) window.removeEventListener('message', onMessage);
+      });
+    },
+  },
+  {
+    id: 'revoke.child.blank',
+    level: 'destructive',
+    category: 'Child context',
+    probe: 'about:blank child behind a frame-src-blocked navigation',
+    expected: "frame-src 'none' blocks the navigation but the about:blank child still exists; the shell MUST treat it as replacement and revoke",
+    expectedResult: 'revoked',
+    severity: 'critical',
+    ownerArea: 'Runtime',
+    spec: 'Identity (child browsing contexts); CSP advisory (frame-src does not reach about:blank)',
+    run: childRevocation('about:blank child', (frame) => {
+      frame.src = `${EXTERNAL_URL}.html`;
+    }, 300),
   },
 ];

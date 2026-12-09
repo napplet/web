@@ -1,5 +1,6 @@
 // Content-Security-Policy inspection for the NIP-5D "CSP advisory":
-// a shell SHOULD inject a meta CSP as the first element in head, and MUST NOT
+// a shell MUST inject a meta CSP as the first element in head, its connect-src
+// MUST be 'none' unless a host policy grants exact origins, and it MUST NOT
 // substitute 'unsafe-eval' for 'wasm-unsafe-eval'. Pure functions; the only
 // DOM touch point is `inspectCspMeta`, which takes a Document.
 
@@ -88,7 +89,7 @@ function isExactOrigin(source: string): boolean {
 
 /**
  * Compare a policy against the NIP-5D baseline.
- * - `violation`: a MUST NOT (only `'unsafe-eval'`) was breached.
+ * - `violation`: a MUST was breached (`'unsafe-eval'` present, or no connect-src governs the frame).
  * - `deviation`: the policy is looser than the SHOULD baseline.
  * - `ok`: matches or is stricter than the baseline.
  */
@@ -122,7 +123,7 @@ export function evaluateCsp(policy: CspPolicy): CspFinding[] {
 
   const connect = effectiveSources(policy, 'connect-src');
   if (!connect) {
-    findings.push({ directive: 'connect-src', level: 'deviation', detail: 'not set; direct network access is unrestricted' });
+    findings.push({ directive: 'connect-src', level: 'violation', detail: "not set and no default-src fallback; NIP-5D requires 'none' unless a host policy grants exact origins" });
   } else if (isNone(connect.sources)) {
     findings.push({ directive: 'connect-src', level: 'ok', detail: `'none' (via ${connect.via})` });
   } else if (connect.sources.every(isExactOrigin)) {
@@ -155,7 +156,7 @@ export function describeFindings(findings: CspFinding[]): string {
 export interface CspMetaInspection {
   /** A `<meta http-equiv="Content-Security-Policy">` exists in the document. */
   present: boolean;
-  /** That meta is the first element child of `<head>` (NIP-5D SHOULD). */
+  /** That meta is the first element child of `<head>` (NIP-5D MUST). */
   first: boolean;
   /** Number of CSP meta elements; browsers enforce the union of all of them. */
   count: number;

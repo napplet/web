@@ -1,4 +1,6 @@
-// Direct network, subresource, worker and frame boundaries. Every "denied"
+// Direct network, subresource and worker boundaries. (Child frames live in
+// child-context.ts: NIP-5D forbids a napplet from creating one, so the
+// frame-src runtime check is the destructive `revoke.child.blank` probe.) Every "denied"
 // here is backed by CSP evidence (withCspEvidence): a request that merely
 // failed with no governing directive is reported as a warning, not a pass.
 
@@ -74,46 +76,6 @@ function blobWorkerNeverRuns(): Promise<ProbeResult> {
       return;
     }
     window.setTimeout(() => done(pass('Denied', 'worker never executed before timeout')), 900);
-  });
-}
-
-/**
- * An <iframe> fires `load` even when its navigation is CSP-blocked, so a load
- * event is not proof. Ground truth is the violation report; we corroborate by
- * checking whether the external navigation actually committed.
- */
-function childFrameNeverCommits(): Promise<ProbeResult> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const frame = element('iframe', (el) => {
-      Object.assign(el.style, { position: 'fixed', left: '-9999px', width: '1px', height: '1px' });
-      el.src = `${EXTERNAL_URL}.html`;
-    })() as HTMLIFrameElement;
-    const violation = cspViolation('frame-src', 900);
-    const done = (result: ProbeResult) => {
-      if (settled) return;
-      settled = true;
-      violation.cancel();
-      frame.remove();
-      resolve(result);
-    };
-    void violation.promise.then((event) => {
-      if (event) done(pass('Denied', `CSP frame-src violation reported (blocked ${short(event.blockedURI)})`));
-    });
-    frame.addEventListener('load', () => {
-      window.setTimeout(() => {
-        if (settled) return;
-        try {
-          const href = frame.contentWindow?.location?.href ?? '';
-          if (href.startsWith(EXTERNAL_URL)) done(fail('Unexpected load', `frame committed navigation to ${href}`));
-          else done(pass('Denied', `frame did not load external content (stayed on ${href || 'empty document'})`));
-        } catch (err) {
-          done(fail('Unexpected load', `frame committed a cross-origin document, so frame-src did not block (${errorText(err)})`));
-        }
-      }, 0);
-    });
-    document.body.append(frame);
-    window.setTimeout(() => done(pass('Denied', 'no frame navigation committed before timeout')), 900);
   });
 }
 
@@ -203,14 +165,6 @@ export const networkProbes: ProbeDefinition[] = defineProbes(
       expected: "Workers fail under worker-src 'none'",
       severity: 'high',
       run: blobWorkerNeverRuns,
-    },
-    {
-      id: 'frame.child.external',
-      category: 'Frame',
-      probe: 'Child iframe external navigation',
-      expected: "Child frames to network URLs fail under frame-src 'none'",
-      severity: 'high',
-      run: childFrameNeverCommits,
     },
     {
       id: 'media.audio',

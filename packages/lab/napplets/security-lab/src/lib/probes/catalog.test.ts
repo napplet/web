@@ -37,15 +37,21 @@ describe('probe catalog', () => {
       'origin.null', 'document.srcdoc', 'document.referrer', 'popup.open',
       // CSP advisory
       'csp.meta.present', 'csp.meta.first', 'csp.baseline', 'csp.eval', 'csp.function', 'csp.wasm', 'csp.import.external',
-      'network.fetch.external', 'network.websocket.external', 'worker.blob', 'frame.child.external', 'base.uri', 'form.submit',
+      'network.fetch.external', 'network.websocket.external', 'worker.blob', 'base.uri', 'form.submit',
       // Storage prohibition
       'storage.local', 'storage.session', 'storage.indexeddb', 'storage.cookie', 'storage.cache', 'storage.serviceworker',
       // Namespace injection
       'runtime.namespace.present', 'runtime.namespace.shape', 'runtime.port.unreachable', 'runtime.declared.required',
       // NIP-07 prohibition
       'nip07.window', 'nostr.sign.ambient', 'nostr.encrypt.ambient', 'nostr.publish.ambient',
-      // Source check for nested frames + documented gaps
-      'nested.hello.dropped', 'parent.length', 'webrtc.direct',
+      // WebRTC removal by the bootstrap (CSP advisory)
+      'webrtc.removed',
+      // Child browsing contexts: SHOULD prevent, napplet MUST NOT hold one
+      'child.prevent', 'child.none.at.rest',
+      // Resource hints the CSP does not reliably govern
+      'hint.dns-prefetch', 'hint.preconnect', 'hint.prerender',
+      // Child browsing contexts: shell MUST detect and revoke (destructive), incl. the nested-hello source check
+      'nested.hello.dropped', 'revoke.child.blank',
       // Identity revocation (destructive)
       'revoke.window.message', 'revoke.forged.result', 'revoke.second.hello', 'revoke.self.navigation',
       // kehto/web#382: host-page frame-src lock against self-replacement with unverified documents
@@ -63,13 +69,35 @@ describe('probe catalog', () => {
     }
   });
 
-  it('marks documented non-guarantees as info-only spec gaps', () => {
-    for (const id of ['parent.length', 'webrtc.direct']) {
-      const probe = probeCatalog.find((candidate) => candidate.id === id);
-      expect(probe?.expectedResult).toBe('documented-gap');
-      expect(probe?.severity).toBe('info');
-      expect(probe?.ownerArea).toBe('spec-gap');
+  it('retires gaps the current NIP-5D text no longer documents', () => {
+    // WebRTC removal is now a MUST for browser shells, and the spec's
+    // Non-Guarantees list does not mention parent.length.
+    const ids = probeCatalog.map((probe) => probe.id);
+    expect(ids).not.toContain('webrtc.direct');
+    expect(ids).not.toContain('parent.length');
+    const webrtc = probeCatalog.find((probe) => probe.id === 'webrtc.removed');
+    expect(webrtc?.severity).toBe('critical');
+    expect(webrtc?.ownerArea).toBe('Runtime');
+  });
+
+  it('keeps every probe that holds a child browsing context out of run all', () => {
+    // NIP-5D §Identity: a shell MUST revoke a napplet whose Window has a child.
+    for (const id of ['nested.hello.dropped', 'revoke.child.blank']) {
+      expect(probeCatalog.find((probe) => probe.id === id)?.level, id).toBe('destructive');
     }
+    const safeFiles = [
+      'src/lib/probes/baseline.ts', 'src/lib/probes/baseline-sandbox.ts', 'src/lib/probes/baseline-csp.ts',
+      'src/lib/probes/baseline-storage.ts', 'src/lib/probes/baseline-network.ts',
+      'src/lib/probes/runtime.ts', 'src/lib/probes/adversarial.ts', 'src/lib/probes/helpers.ts', 'src/main.ts', 'src/App.svelte',
+    ];
+    for (const file of safeFiles) {
+      expect(read(file), file).not.toMatch(/['"](?:iframe|frame|frameset|portal|fencedframe)['"]|holdChild|\.srcdoc\s*=/);
+    }
+    // Only child-context.ts creates frames, and the run-all battery removes
+    // each child in the same synchronous task that created it.
+    const childContext = read('src/lib/probes/child-context.ts');
+    expect(childContext).toMatch(/export function probeChildPrevention\([^)]*\): VectorOutcome\[\]/);
+    expect(childContext).not.toMatch(/async function probeChildPrevention|await /);
   });
 
   it('only destructive probes post window-level messages from the lab window', () => {
@@ -78,15 +106,15 @@ describe('probe catalog', () => {
     // destructive.ts.
     const safeFiles = [
       'src/lib/probes/baseline.ts', 'src/lib/probes/baseline-sandbox.ts', 'src/lib/probes/baseline-csp.ts',
-      'src/lib/probes/baseline-storage.ts', 'src/lib/probes/baseline-network.ts',
+      'src/lib/probes/baseline-storage.ts', 'src/lib/probes/baseline-network.ts', 'src/lib/probes/adversarial.ts',
+      'src/lib/probes/child-context.ts', 'src/lib/probes/resource-hints.ts',
       'src/lib/probes/runtime.ts', 'src/lib/probes/helpers.ts', 'src/main.ts', 'src/App.svelte',
     ];
     for (const file of safeFiles) {
       expect(read(file), file).not.toMatch(/window\.parent\.postMessage|parent\.postMessage\(/);
     }
-    const adversarial = read('src/lib/probes/adversarial.ts');
-    const outsideTemplate = adversarial.replace(/nestedHelloSource[\s\S]*?\n}\n/, '');
-    expect(outsideTemplate).not.toMatch(/window\.parent\.postMessage|parent\.postMessage\(/);
+    // The nested hello is posted from the *nested* document's realm; its source
+    // text lives in a string in destructive.ts.
     expect(read('src/lib/probes/destructive.ts')).toMatch(/window\.parent\.postMessage/);
   });
 
@@ -136,6 +164,7 @@ describe('artifact safety', () => {
       'src/lib/probes/helpers.ts', 'src/lib/probes/baseline.ts', 'src/lib/probes/baseline-sandbox.ts', 'src/lib/probes/baseline-csp.ts',
       'src/lib/probes/baseline-storage.ts', 'src/lib/probes/baseline-network.ts', 'src/lib/probes/runtime.ts',
       'src/lib/probes/adversarial.ts', 'src/lib/probes/destructive.ts', 'src/lib/probes/index.ts',
+      'src/lib/probes/child-context.ts', 'src/lib/probes/resource-hints.ts', 'src/lib/rtc.ts',
     ];
     const forbidden = /<\/?(?:meta|head|html|body|script|link|style|base)\b/i;
     for (const file of files) {
@@ -148,8 +177,9 @@ describe('artifact safety', () => {
     }
   });
 
-  it('builds the nested-frame document without literal tag text at authoring time', () => {
-    const source = read('src/lib/probes/adversarial.ts');
-    expect(source).toMatch(/String\.fromCharCode\(60\)|LT/);
+  it('builds nested-frame, frame and link markup without literal tag text at authoring time', () => {
+    for (const file of ['src/lib/probes/destructive.ts', 'src/lib/probes/child-context.ts', 'src/lib/probes/resource-hints.ts']) {
+      expect(read(file), file).toMatch(/\btag\(|String\.fromCharCode\(60\)|\bLT\b/);
+    }
   });
 });

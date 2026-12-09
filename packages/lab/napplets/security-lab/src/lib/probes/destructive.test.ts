@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { nestedHelloSource } from './adversarial';
+import { nestedHelloSource } from './destructive';
 
 describe('nestedHelloSource', () => {
   it('embeds the token, targets the shell via parent.parent, and transfers exactly one port', () => {
     const source = nestedHelloSource('tok-123');
     expect(source).toContain('"tok-123"');
     expect(source).toContain("parent.parent.postMessage({ type: 'napplet.hello' }, '*', [channel.port2])");
-    expect(source).toContain("parent.postMessage({ token: token, stage: stage, got: got }, '*')");
+    expect(source).toContain("parent.postMessage({ token: token, stage: stage, got: got, rtc: rtc }, '*')");
+    expect(source).toContain('var rtc = typeof RTCPeerConnection;');
   });
 
   it('cannot break out of its own script element', () => {
