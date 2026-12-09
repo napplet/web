@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { readFile, writeFile, rename } from 'node:fs/promises';
 import { collectLabels } from './lib/napshot-labels.mjs';
 import { pageManifests } from './lib/manifest-pager.mjs';
+import { mergeEvents, newestPerAddress } from './lib/snapshot-merge.mjs';
 const require = createRequire(new URL('../apps/web/package.json', import.meta.url));
 const { validateEvent, verifyEvent } = require('nostr-tools/pure');
 const config = JSON.parse(await readFile(new URL('../apps/web/src/data/discovery.json', import.meta.url), 'utf8'));
@@ -39,7 +40,13 @@ function request(url, filter) {
 // short page is not the end of a relay's history.
 const results = await Promise.all(config.relays.map(url => pageManifests(request, { url, kinds: MANIFEST_KINDS, limit: config.limit, maxEvents: MAX_EVENTS })));
 if (!results.some(result => result.ok)) throw new Error('No relay completed a query; existing snapshot retained.');
-const events = new Map(results.flatMap(result => result.events).map(event => [event.id, event]));
+// Relays fail independently, so the pass is merged into the saved snapshot (see mergeEvents): a release only a failed
+// relay holds is kept, and a scheduled refresh can add and supersede releases without shrinking the collection.
+const output = new URL('../apps/web/src/data/discovered-apps.json', import.meta.url);
+let saved = {};
+try { saved = JSON.parse(await readFile(output, 'utf8')); } catch { saved = {}; }
+const fresh = new Map(results.flatMap(result => result.events).map(event => [event.id, event]));
+const events = new Map(mergeEvents(saved.events ?? [], [...fresh.values()]).map(event => [event.id, event]));
 
 // Application listings (kind 32267) by the same publishers supply fallback artwork; they are a separate proposal.
 // Their kind 0 profiles (NIP-01) name the signing key beside it for display; the key stays the publisher identity.
@@ -56,14 +63,15 @@ for (let index = 0; index < authors.length; index += 50) {
     if (!old || event.created_at > old.created_at) newest.set(key, event);
   }
 }
+// Listing requests are not paged, so a pass can miss a listing or profile; the newest saved one is kept.
+const mergedApplications = [...newestPerAddress([...(saved.applications ?? []), ...applications.values()]).values()];
+const mergedProfiles = [...newestPerAddress([...(saved.profiles ?? []), ...profiles.values()]).values()];
 
 // Napshot screenshot labels (NIP-32 kind 1985, profile owned by napplet/napshot) for root and named
 // releases, requested by exact manifest id from explicitly trusted signers only. The browser re-verifies
 // every label. Batches are paged with `until`, previously saved trusted labels are kept so a partial
 // pass cannot remove shipped previews, and a pass no relay answers aborts with the snapshot intact.
-const output = new URL('../apps/web/src/data/discovered-apps.json', import.meta.url);
-let previousLabels = [];
-try { previousLabels = JSON.parse(await readFile(output, 'utf8')).labels ?? []; } catch { previousLabels = []; }
+const previousLabels = saved.labels ?? [];
 const labelers = config.screenshotLabelers ?? [];
 const targets = [...events.values()].filter(event => event.kind !== 5129).map(event => event.id);
 const pass = await collectLabels(request, { relays: config.relays, labelers, targets, previous: previousLabels, limit: config.limit });
@@ -74,7 +82,7 @@ const temporary = new URL(`${output.href}.tmp`);
 const byTime = (a, b) => b.created_at - a.created_at || a.id.localeCompare(b.id);
 await writeFile(temporary, JSON.stringify({
   checkedAt: new Date().toISOString(), relays: config.relays,
-  events: [...events.values()].sort(byTime), applications: [...applications.values()].sort(byTime), profiles: [...profiles.values()].sort(byTime), labels: [...labels].sort(byTime),
+  events: [...events.values()].sort(byTime), applications: mergedApplications.sort(byTime), profiles: mergedProfiles.sort(byTime), labels: [...labels].sort(byTime),
 }, null, 2) + '\n');
 await rename(temporary, output);
-console.log(`Saved ${events.size} signed manifests, ${applications.size} listings, ${profiles.size} publisher profiles and ${labels.length} screenshot labels. ${JSON.stringify(results.map(({ url, ok, events }) => ({ url, ok, events: events.length })))}`);
+console.log(`Saved ${events.size} signed manifests (${fresh.size} from relays this pass), ${mergedApplications.length} listings, ${mergedProfiles.length} publisher profiles and ${labels.length} screenshot labels. ${JSON.stringify(results.map(({ url, ok, events }) => ({ url, ok, events: events.length })))}`);

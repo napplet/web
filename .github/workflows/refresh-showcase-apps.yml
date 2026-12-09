@@ -1,0 +1,84 @@
+name: App store snapshot refresh
+
+# Weekly refresh of apps/web/src/data/discovered-apps.json, the saved collection /apps/ renders before
+# "Check for new apps" reconciles with relays. A stale snapshot makes that check download every release published
+# since; this keeps one review PR open with the newer snapshot. The site updates when that PR merges.
+
+on:
+  schedule:
+    - cron: '29 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: showcase-apps-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test:showcase-refresh
+
+      # The script merges the pass into the saved snapshot, so a relay that fails this week cannot shrink it, and it
+      # leaves the snapshot untouched when no relay completes a query.
+      - name: Refresh the saved relay snapshot
+        id: refresh
+        run: |
+          set -o pipefail
+          node scripts/refresh-showcase-apps.mjs | tee "$RUNNER_TEMP/refresh.log"
+          echo "summary=$(grep '^Saved ' "$RUNNER_TEMP/refresh.log" | tail -1)" >> "$GITHUB_OUTPUT"
+
+      # checkedAt changes on every run; only open a PR when an event was added, superseded or removed.
+      - name: Detect snapshot changes
+        id: changes
+        run: |
+          if ! git diff --quiet -I '"checkedAt":' -- apps/web/src/data/discovered-apps.json; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      # Validate here as well: PRs created with GITHUB_TOKEN do not trigger PR workflows.
+      - if: steps.changes.outputs.changed == 'true'
+        run: pnpm --filter "@napplet/web..." build && pnpm --filter @napplet/web test:unit
+
+      - name: Write PR body
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          SUMMARY: ${{ steps.refresh.outputs.summary }}
+        run: |
+          {
+            echo 'Weekly refresh of the saved app store snapshot that `/apps/` renders before "Check for new apps" reconciles with relays.'
+            echo
+            echo '```'
+            echo "$SUMMARY"
+            echo '```'
+            echo
+            echo 'A relay with `"ok":false` did not finish this pass; the releases it held before are kept from the saved snapshot. The snapshot was built and the web unit tests passed in the workflow run. Merging deploys it to napplet.run.'
+          } > "$RUNNER_TEMP/pr-body.md"
+
+      - name: Maintain one review PR
+        if: steps.changes.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8
+        with:
+          token: ${{ github.token }}
+          branch: chore/showcase-apps-refresh
+          delete-branch: true
+          title: 'chore(web): refresh the saved app store snapshot'
+          commit-message: 'chore(web): refresh the saved app store snapshot'
+          body-path: ${{ runner.temp }}/pr-body.md
+          add-paths: |
+            apps/web/src/data/discovered-apps.json
