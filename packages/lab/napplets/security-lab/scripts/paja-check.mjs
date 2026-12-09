@@ -39,7 +39,9 @@ const DEFAULT_DESTRUCTIVE = {
 const destructiveFor = (mode) => process.env.LAB_DESTRUCTIVE
   ? process.env.LAB_DESTRUCTIVE.split(',').filter(Boolean)
   : (DEFAULT_DESTRUCTIVE[mode] ?? DEFAULT_DESTRUCTIVE.auto);
-const PREVENTION_IDS = ['child.prevent', 'hint.dns-prefetch', 'hint.preconnect', 'hint.prerender'];
+// With the lock on, Paja refuses every frame and hint path, so these settle as passes inside run all
+// (the two destructive child probes through their revocation-free precheck).
+const PREVENTION_IDS = ['child.prevent', 'hint.dns-prefetch', 'hint.preconnect', 'hint.prerender', 'nested.hello.dropped', 'revoke.child.blank'];
 const REVOCATION_REASON = /window-message|second-hello|invalid-hello|second-load|port-closed|nested-context/;
 const SCREENSHOT_DIR = process.env.LAB_SCREENSHOT_DIR ? resolve(process.env.LAB_SCREENSHOT_DIR) : null;
 if (SCREENSHOT_DIR) mkdirSync(SCREENSHOT_DIR, { recursive: true });
@@ -169,15 +171,8 @@ try {
       console.error(await messageLog());
       continue;
     }
-    const start = Date.now();
-    let busy = 1;
-    while (Date.now() - start < 60000 && busy !== 0) {
-      busy = await frame.evaluate(() => document.querySelectorAll(
-        '[data-testid="probe-row"]:not([data-level="destructive"])[data-status="running"], [data-testid="probe-row"]:not([data-level="destructive"])[data-status="pending"]',
-      ).length).catch(() => -1);
-      if (busy === -1) break;
-      await page.waitForTimeout(250);
-    }
+    // Run all ends with data-run-state="done", after every non-destructive probe and every destructive precheck.
+    await frame.waitForSelector('[data-testid="security-lab"][data-run-state="done"]', { timeout: 60000 }).catch(() => undefined);
     const rows = await readRows(frame);
     if (!rows) {
       problem(`[${mode}] lab frame vanished during run all (was the lab revoked?)`);
@@ -197,6 +192,7 @@ try {
     await shoot(frame, `run-all-lock-${mode}-top`);
     await shoot(frame, `run-all-lock-${mode}-runtime`, ['webrtc.removed']);
     await shoot(frame, `run-all-lock-${mode}-adversarial`, ['child.prevent']);
+    await shoot(frame, `run-all-lock-${mode}-destructive`, ['nested.hello.dropped']);
 
     // Destructive probes: each one ends the session on a compliant shell, so
     // reload the host and the artifact before every id.

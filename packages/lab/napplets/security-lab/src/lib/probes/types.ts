@@ -38,6 +38,13 @@ export interface ProbeDefinition {
   /** NIP-5D section the probe traces to. */
   spec: string;
   run: () => Promise<ProbeResult>;
+  /**
+   * Destructive probes only: a check that can never trip revocation. When it
+   * returns a result, that is the probe's final answer and "run all" records it
+   * (e.g. the shell refused to create a child at all). When it returns null the
+   * probe still needs its manual, session-ending run.
+   */
+  precheck?: () => Promise<ProbeResult | null>;
 }
 
 /** Fields a probe group shares; every probe in the group may still override them. */
