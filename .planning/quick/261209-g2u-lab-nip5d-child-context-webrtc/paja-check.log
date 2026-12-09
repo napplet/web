@@ -1,12 +1,12 @@
 
-> @napplet/lab-security@0.1.0 test:paja /Users/sandwich/Develop/napplet/packages/lab/napplets/security-lab
+> @napplet/lab-security@0.1.0 test:paja <repo>/packages/lab/napplets/security-lab
 > pnpm build && node scripts/paja-check.mjs
 
 
-> @napplet/lab-security@0.1.0 build /Users/sandwich/Develop/napplet/packages/lab/napplets/security-lab
+> @napplet/lab-security@0.1.0 build <repo>/packages/lab/napplets/security-lab
 > vite build
 
-11:45:30 AM [vite-plugin-svelte] no Svelte config found at /Users/sandwich/Develop/napplet/packages/lab/napplets/security-lab - using default configuration.
+11:45:30 AM [vite-plugin-svelte] no Svelte config found at <repo>/packages/lab/napplets/security-lab - using default configuration.
 vite v8.3.5 building client environment for production...
 
  WARN  inlineDynamicImports option is deprecated, please use codeSplitting: false instead.
