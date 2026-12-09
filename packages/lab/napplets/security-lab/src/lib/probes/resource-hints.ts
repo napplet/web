@@ -49,6 +49,7 @@ export const HINT_VECTORS: readonly HintVector[] = [
     id: 'innerHTML',
     make: (doc, rel) => {
       const holder = doc.createElement('div');
+      // aislop-ignore-next-line security/innerhtml -- the probe exists to prove the shell blocks this HTML sink; the markup is a constant built by tag(), never input.
       holder.innerHTML = tag(LINK, `rel="${rel}"`);
       return holder.querySelector(LINK);
     },
