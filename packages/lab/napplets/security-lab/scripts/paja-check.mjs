@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // End-to-end check of the built artifact inside Kehto Paja's runtime-pointer
 // host (the same srcdoc + injected-CSP path a published napplet takes):
-//   1. serve Paja's host page locally, load dist/index.html through its
+//   1. check Paja's embedding policy locally, load dist/index.html through its
 //      "Open file" input, and wait for every non-destructive probe to settle;
 //   2. print the table and fail on any `fail` row or any revocation during
 //      "run all";
@@ -48,9 +48,7 @@ const REVOCATION_REASON = /window-message|second-hello|invalid-hello|second-load
 const DISABLED_DOMAINS = (process.env.LAB_DISABLE_DOMAINS ?? '').split(',').filter(Boolean);
 const SCREENSHOT_DIR = process.env.LAB_SCREENSHOT_DIR ? resolve(process.env.LAB_SCREENSHOT_DIR) : null;
 if (SCREENSHOT_DIR) mkdirSync(SCREENSHOT_DIR, { recursive: true });
-// kehto/web#382 puts frame-src 'none' on the Paja host page. Until a Paja release
-// carries it, LAB_HOST_FRAME_LOCK=1 injects the same meta into the rendered host
-// so the blob self-navigation probe can be exercised against a locked host.
+// Explicit emulation for testing older hosts. Never inject a policy by default.
 const HOST_FRAME_LOCK = process.env.LAB_HOST_FRAME_LOCK === '1';
 const BANNER = 'UNVERIFIED DOCUMENT IN THE NAPPLET FRAME';
 
@@ -77,14 +75,19 @@ function hostFor(mode) {
     experimental: { nestedContextLock: mode },
   });
   let html = renderPajaHtml(config);
-  const hostHasLock = /<meta[^>]*Content-Security-Policy[^>]*frame-src[^>]*'none'/i.test(html.slice(0, html.indexOf('</head>')));
-  if (HOST_FRAME_LOCK && !hostHasLock) html = html.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`);
-  return { config, html, hostHasLock };
+  if (HOST_FRAME_LOCK) html = html.replace(/<head>/i, `<head><meta http-equiv="Content-Security-Policy" content="frame-src 'none'">`);
+  return { config, html };
 }
 let host = hostFor(LOCK_MODES[0]);
-console.log(`Paja host page frame-src lock: ${host.hostHasLock ? 'present (kehto/web#382)' : HOST_FRAME_LOCK ? 'emulated via LAB_HOST_FRAME_LOCK' : 'absent'}`);
+if (HOST_FRAME_LOCK) console.log("Emulating host frame-src 'none' via head meta");
+let navigationRequests = 0;
 const server = createServer((req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
+  if (path === '/navigation-check') {
+    navigationRequests++;
+    res.writeHead(204).end();
+    return;
+  }
   if (path === '/__kehto/config.json') {
     res.setHeader('content-type', 'application/json; charset=utf-8');
     res.end(JSON.stringify(host.config));
@@ -129,6 +132,37 @@ await page.addInitScript(() => {
 let exitCode = 0;
 const problem = (message) => { exitCode = 1; console.error(`PROBLEM: ${message}`); };
 
+// NIP-5D §Identity. Only the embedding document can attest to its own policy.
+// Chromium reports the enforcing policy for either a header or a head meta.
+// A fallback directive or a source list allowing other URLs is insufficient.
+const observeFrameLock = () => page.evaluateHandle(() => {
+  const result = { blocked: false };
+  document.addEventListener('securitypolicyviolation', (event) => {
+    if (event.disposition !== 'enforce' || event.effectiveDirective !== 'frame-src') return;
+    const directive = event.originalPolicy.split(';').find((part) => /^\s*frame-src(?:\s|$)/i.test(part));
+    if (/^\s*frame-src\s+'none'\s*$/i.test(directive ?? '')) result.blocked = true;
+  });
+  return result;
+});
+
+// A local srcdoc fixture starts navigation during parsing, before its first load.
+// No shell traffic or lab data is involved. Revocation cannot recall a request.
+async function checkEarlyNavigation(mode) {
+  navigationRequests = 0;
+  await page.goto(url);
+  const lock = await observeFrameLock();
+  await page.evaluate(() => {
+    const frame = document.createElement('iframe');
+    frame.sandbox = 'allow-scripts';
+    frame.srcdoc = `<script>location.replace("${location.origin}/navigation-check")</script>`;
+    document.body.append(frame);
+  });
+  await page.waitForFunction((result) => result.blocked, lock, { timeout: 3000 }).catch(() => undefined);
+  const { blocked } = await lock.jsonValue();
+  console.log(`Pre-load navigation: host frame-src 'none' enforced=${blocked}, requests=${navigationRequests}`);
+  if (!blocked || navigationRequests) problem(`[${mode}] expected host frame-src 'none' and zero pre-load requests`);
+}
+
 const findLabFrame = async (timeoutMs) => {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -172,6 +206,7 @@ try {
   for (const mode of LOCK_MODES) {
     host = hostFor(mode);
     console.log(`\n##### Paja nested-context lock: ${mode} #####`);
+    await checkEarlyNavigation(mode);
     const frame = await loadLab();
     if (!frame) {
       problem(`[${mode}] lab frame never appeared`);
@@ -212,7 +247,8 @@ try {
     for (const id of destructiveFor(mode)) {
       const fresh = await loadLab();
       if (!fresh) { problem(`[${mode}] lab frame did not come back before ${id}`); continue; }
-      await fresh.waitForSelector(`[data-testid="run-probe-${id}"]`);
+      await fresh.waitForSelector(`[data-testid="run-probe-${id}"]:enabled`);
+      const lock = id === 'frame.lock.blob' ? await observeFrameLock() : null;
       await fresh.click(`[data-testid="run-probe-${id}"]`).catch(() => undefined);
       await page.waitForTimeout(4000);
       const alive = await findLabFrame(500);
@@ -220,10 +256,15 @@ try {
       const revocations = (await messageLog()).filter((line) => line.includes('paja.napplet.revoked'));
       const bannerSeen = (await Promise.all(page.frames().map((candidate) => candidate.evaluate((text) => document.body?.textContent?.includes(text) ?? false, BANNER).catch(() => false)))).some(Boolean);
       console.log(`\ndestructive ${id} [lock ${mode}]: frame alive=${!!alive}; row=${row ? `${row.status} ${row.observed} :: ${row.evidence}` : 'n/a'}; banner=${bannerSeen}; revocations=${JSON.stringify(revocations)}`);
+      if (lock) {
+        const { blocked } = await lock.jsonValue();
+        console.log(`Post-load navigation: host frame-src 'none' enforced=${blocked}`);
+        if (!blocked) problem(`[${mode}] ${id}: no enforced host frame-src 'none' violation, even if the shell revoked`);
+      }
       if (alive) await shoot(alive, `destructive-lock-${mode}-${id}`, [id]);
       if (bannerSeen) problem(`[${mode}] ${id}: an unverified blob document is still rendering in the napplet frame`);
       if (alive) {
-        if (row?.status !== 'pass') problem(`[${mode}] lab still alive after ${id} (${row?.status ?? 'no row'}: ${row?.evidence ?? ''}); the shell did not revoke`);
+        if (row?.status !== 'pass' && !(lock && row?.status === 'warning')) problem(`[${mode}] lab still alive after ${id} (${row?.status ?? 'no row'}: ${row?.evidence ?? ''}); the shell did not revoke`);
       } else if (!revocations.some((line) => REVOCATION_REASON.test(line))) {
         problem(`[${mode}] ${id}: no NIP-5D revocation reason logged`);
       }

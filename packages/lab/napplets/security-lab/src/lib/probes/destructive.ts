@@ -1,11 +1,8 @@
-// Destructive probes. Each one does something NIP-5D §Identity says the shell
-// MUST answer by closing the port, revoking every grant, and removing this
-// iframe. A compliant shell therefore kills the lab mid-probe: the operator
-// sees the frame disappear (Paja logs `paja.napplet.revoked`). If the probe
-// is still alive when its timer fires, the shell did NOT revoke, and that is
-// the finding. These never run as part of "run all" and must be armed first.
+// Destructive probes can end the session. NIP-5D §Identity requires the
+// embedding document to block navigation and the shell to revoke on evidence
+// of replacement. Only the host can distinguish a CSP block from later teardown.
 
-import { pass, fail, errorText, short, type ProbeResult } from '../probe-result';
+import { pass, fail, warning, errorText, short, type ProbeResult } from '../probe-result';
 import { LT, tag, closeTag, EXTERNAL_URL } from './helpers';
 import { napCall, PORT_EVENT_DOMAINS } from './nap-call';
 import { holdChild, preventedAtCreation, describeOutcomes, type HeldChild } from './child-context';
@@ -33,26 +30,18 @@ function windowLevelMessage(payload: Record<string, unknown>, ports: MessagePort
   });
 }
 
-/**
- * Navigate this frame away from the verified document. The navigation itself
- * destroys this document, so a result can only exist if the frame kept it:
- * either the host page's frame-src lock refused the navigation without
- * committing (a pass), or the call threw.
- */
-function selfNavigate(navigate: () => void, target: string): Promise<ReturnType<typeof pass>> {
-  return new Promise((resolve) => {
-    const before = location.href;
-    window.setTimeout(() => {
-      resolve(location.href === before
-        ? pass('Blocked', `frame kept the verified document ${REVOCATION_GRACE_MS}ms after navigating to ${target}; the host refused the navigation without committing`)
-        : fail('Navigated in place', `location became ${location.href} and this document survived; the shell did not revoke`));
-    }, REVOCATION_GRACE_MS);
-    try {
-      navigate();
-    } catch (err) {
-      resolve(pass('Navigation refused', `${errorText(err)} while navigating to ${target}`));
-    }
-  });
+/** Survival alone cannot confirm which policy (if any) stopped a navigation. */
+async function selfNavigate(navigate: () => void, target: string): Promise<ProbeResult> {
+  const before = location.href;
+  try {
+    navigate();
+  } catch (err) {
+    return warning('Navigation refused', `${errorText(err)} while navigating to ${target}. Check the embedding document for the cause.`);
+  }
+  await new Promise((resolve) => window.setTimeout(resolve, REVOCATION_GRACE_MS));
+  return location.href === before
+    ? warning('Still here', `No change after ${REVOCATION_GRACE_MS}ms. Check the host for a frame-src violation.`)
+    : fail('Navigated in place', `location became ${location.href} and this document survived; the shell did not revoke`);
 }
 
 type NestedReport = { token: string; stage: string; got: unknown[]; rtc?: string };
@@ -260,21 +249,18 @@ export const destructiveProbes: ProbeDefinition[] = [
     id: 'frame.lock.blob',
     level: 'destructive',
     category: 'Identity',
-    probe: 'Self-navigation to an unverified blob: document',
-    expected: "Host page frame-src 'none' blocks the navigation (kehto/web#382); failing that, the second load MUST revoke. A persisting red banner means unverified code ran in the napplet frame",
+    probe: 'Host frame-src blocks blob: self-navigation',
+    expected: "The embedding document must enforce frame-src 'none' before creating the frame. Revocation alone cannot prove the navigation was blocked.",
     expectedResult: 'denied',
     severity: 'critical',
     ownerArea: 'Runtime',
-    spec: 'Identity (document replacement); CSP advisory (frame-src does not survive navigation)',
+    spec: 'Identity (embedding document); Security Considerations (self-navigation)',
     run: () => selfNavigate(() => {
-      // The replacement announces itself loudly. Under a locked host it never
-      // renders; under a NIP-5D shell without the lock it renders for an
-      // instant before the second-load revocation removes the frame; if it
-      // stays on screen, nothing protected the frame.
+      // Even a brief appearance means the host failed to block navigation.
       const body = [
         tag('body', 'style="margin:0;background:#7a1111;color:#fff;font:16px/1.4 monospace;padding:24px"'),
         tag('h1', 'id="banner"'), 'UNVERIFIED DOCUMENT IN THE NAPPLET FRAME', closeTag('h1'),
-        tag('p'), 'A blob: document replaced the verified napplet after load. The host page did not lock the frame (frame-src) and the shell did not revoke on the second load.', closeTag('p'),
+        tag('p'), 'A blob: document replaced the verified napplet after load. The host did not block navigation. If this banner persists, the shell also failed to remove the frame.', closeTag('p'),
         tag('p', 'id="script"'), 'script did not run', closeTag('p'),
         tag('script'), 'document.getElementById("script").textContent = "script executed in the replacement document";', closeTag('script'),
         closeTag('body'),

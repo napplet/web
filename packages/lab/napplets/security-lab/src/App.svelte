@@ -57,7 +57,7 @@
       status: 'running',
       observed: 'Running',
       evidence: row.level === 'destructive'
-        ? 'Sent. If this napplet is still here when the timer ends, the shell did not revoke.'
+        ? 'Running a manual check that may end this session.'
         : 'Probe in progress',
     });
     updateRow(id, await executeProbe(row));
@@ -125,7 +125,7 @@
                   class:destructive={row.level === 'destructive'}
                   onclick={() => runProbe(row.id)}
                   disabled={unavailable || row.status === 'running' || (row.level === 'destructive' && runningAll)}
-                  title={row.level === 'destructive' ? 'Runs now. A compliant shell revokes and removes this napplet.' : undefined}
+                  title={row.level === 'destructive' ? 'Runs immediately and may end this session.' : undefined}
                   data-testid="run-probe-{row.id}"
                 >run</button>
               </td>
@@ -217,7 +217,7 @@
   </section>
 
   <p class="legend">
-    <b>pass</b> boundary held · <b>fail</b> a NIP-5D MUST was violated · <b>warning</b> a SHOULD was not followed or the runtime path could not be confirmed · <b>info</b> observation only (documented non-guarantee or allowed capability) · <b>destructive</b> rows are never part of "run all": their run button fires immediately and a compliant shell will revoke and remove this napplet.
+    <b>pass</b> boundary held · <b>fail</b> a NIP-5D MUST was violated · <b>warning</b> a SHOULD was not followed or the runtime path could not be confirmed · <b>info</b> observation only (documented non-guarantee or allowed capability) · <b>destructive</b> checks may end this session. Run all only performs their safe prechecks.
   </p>
 
   <section class="table-shell" aria-label="Security boundary probe table">

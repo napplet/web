@@ -4,8 +4,8 @@ import type { ProbeResult } from '../probe-result';
  * - baseline: browser-enforced sandbox + CSP boundaries, no shell cooperation needed.
  * - runtime-mediated: the NIP-5D namespace / NAP port is the only legitimate path.
  * - safe-adversarial: hostile-looking actions that a compliant shell survives.
- * - destructive: actions a compliant shell MUST answer by revoking this napplet.
- *   Never part of "run all"; each one has to be armed and run by hand.
+ * - destructive: actions that can end the session.
+ *   Only safe prechecks run automatically.
  */
 export type ProbeLevel = 'baseline' | 'runtime-mediated' | 'safe-adversarial' | 'destructive';
 

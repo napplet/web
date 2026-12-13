@@ -21,8 +21,15 @@ export const PRECHECKED_INITIAL_RESULT: ProbeResult = {
   status: 'pending',
 };
 
-export function initialResult(definition: Pick<ProbeDefinition, 'level' | 'precheck'>): ProbeResult {
+export function initialResult(definition: Pick<ProbeDefinition, 'level' | 'precheck' | 'expectedResult'>): ProbeResult {
   if (definition.level !== 'destructive') return INITIAL_RESULT;
+  if (definition.expectedResult === 'denied') {
+    return {
+      status: 'pending',
+      observed: 'Manual only',
+      evidence: "May end this session. Check the host for an enforced frame-src 'none' violation. Revocation alone is inconclusive.",
+    };
+  }
   return definition.precheck ? PRECHECKED_INITIAL_RESULT : DESTRUCTIVE_INITIAL_RESULT;
 }
 
@@ -31,7 +38,7 @@ export function createRows(definitions: readonly ProbeDefinition[]): ProbeRow[] 
 }
 
 /**
- * Destructive probes end the session on a compliant shell, so "run all" never
+ * Destructive probes can end the session on a compliant shell, so "run all" never
  * runs them. It does run their precheck when they have one: that can never
  * trip revocation, and settles the probe when the shell prevented the action.
  */
