@@ -1,5 +1,14 @@
 # @napplet/conformance-cli
 
+## 0.7.10
+
+### Patch Changes
+
+- Updated dependencies [d377b3e]
+  - @napplet/nap@0.46.0
+  - @napplet/shim@0.44.0
+  - @napplet/conformance@0.33.0
+
 ## 0.7.9
 
 ### Patch Changes
