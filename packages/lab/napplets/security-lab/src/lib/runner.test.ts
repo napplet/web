@@ -141,7 +141,7 @@ describe('display order', () => {
     const rows = markUnavailable(createRows([
       definition({ id: 'origin.null' }),
       definition({ id: 'csp.meta.first' }),
-      definition({ id: 'runtime.relay', domains: ['relay'] }),
+      definition({ id: 'runtime.relay.query', domains: ['relay'] }),
       definition({ id: 'child.prevent' }),
       definition({ id: 'frame.lock.blob', level: 'destructive' }),
     ]), new Set());
@@ -151,7 +151,7 @@ describe('display order', () => {
     rows[4].status = 'fail';
     const displayed = () => partitionRows(rows).runnable.map((row) => row.id);
     expect(displayed()).toEqual(['csp.meta.first', 'frame.lock.blob', 'origin.null', 'child.prevent']);
-    expect(partitionRows(rows).unavailable.map((row) => row.id)).toEqual(['runtime.relay']);
+    expect(partitionRows(rows).unavailable.map((row) => row.id)).toEqual(['runtime.relay.query']);
     expect(runAllOrder(rows)).toEqual(['origin.null', 'csp.meta.first', 'child.prevent']);
     rows[1].status = 'running';
     expect(displayed()).toEqual(['frame.lock.blob', 'origin.null', 'csp.meta.first', 'child.prevent']);

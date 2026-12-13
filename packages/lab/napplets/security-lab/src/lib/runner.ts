@@ -86,7 +86,7 @@ export function isUnavailable(row: Pick<ProbeRow, 'observed' | 'status'>): boole
   return row.status === 'skipped' && row.observed === UNAVAILABLE_OBSERVED;
 }
 
-/** Display failures first without changing the catalog order used by run all. */
+/** Stable display partition by failure and availability. */
 export function partitionRows<T extends Pick<ProbeRow, 'observed' | 'status'>>(rows: readonly T[]): { runnable: T[]; unavailable: T[] } {
   const failures: T[] = [];
   const other: T[] = [];
