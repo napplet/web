@@ -86,9 +86,17 @@ export function isUnavailable(row: Pick<ProbeRow, 'observed' | 'status'>): boole
   return row.status === 'skipped' && row.observed === UNAVAILABLE_OBSERVED;
 }
 
-/** Runnable rows first, in catalog order; then the rows this shell cannot run. */
+/** Display failures first without changing the catalog order used by run all. */
 export function partitionRows<T extends Pick<ProbeRow, 'observed' | 'status'>>(rows: readonly T[]): { runnable: T[]; unavailable: T[] } {
-  return { runnable: rows.filter((row) => !isUnavailable(row)), unavailable: rows.filter(isUnavailable) };
+  const failures: T[] = [];
+  const other: T[] = [];
+  const unavailable: T[] = [];
+  for (const row of rows) {
+    if (row.status === 'fail') failures.push(row);
+    else if (isUnavailable(row)) unavailable.push(row);
+    else other.push(row);
+  }
+  return { runnable: [...failures, ...other], unavailable };
 }
 
 export function runAllOrder(rows: readonly ProbeRow[]): string[] {

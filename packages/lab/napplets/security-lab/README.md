@@ -14,9 +14,9 @@ It is meant to be installed into any NIP-5D runtime (Kehto Paja, Hyprgate, your 
 | info | Observation only: an allowed capability (WebAssembly). |
 | skipped | Not applicable here (for example an optional domain the shell does not expose). |
 
-Every row names the NIP-5D section it traces to.
+Failures move to the top as results arrive. Rerunning a probe returns it to its catalogue position unless it fails again. Run all keeps its original execution order, and probes the shell cannot run stay at the bottom. Every row names the NIP-5D section it traces to.
 
-By default the table shows only Run, Status, Probe, Observed and Evidence. The **columns** button in the header opens a panel to show or hide the rest (level, category, expected boundary, spec, expected result, severity, owner, last run). When the shell exposes NAP-STORAGE the choice is saved under `lab.preferences.v1` and restored next time; without that domain it lives for the session only, since browser storage is unavailable in a NIP-5D sandbox.
+By default the table shows only Run, Status, Probe, Observed and Evidence. At 600 pixels or narrower those fields stack so the evidence stays in view, and **Probe guide** opens the level counts and legend. Enabling extra columns restores the full table. The **columns** button in the header opens a panel to show or hide the rest (level, category, expected boundary, spec, expected result, severity, owner, last run). When the shell exposes NAP-STORAGE the choice is saved under `lab.preferences.v1` and restored next time; without that domain it lives for the session only, since browser storage is unavailable in a NIP-5D sandbox.
 
 ## Running in any shell
 

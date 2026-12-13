@@ -136,6 +136,31 @@ describe('executeRunAllStep', () => {
   });
 });
 
+describe('display order', () => {
+  it('floats only failures, preserves order within groups and restores resolved rows', () => {
+    const rows = markUnavailable(createRows([
+      definition({ id: 'origin.null' }),
+      definition({ id: 'csp.meta.first' }),
+      definition({ id: 'runtime.relay', domains: ['relay'] }),
+      definition({ id: 'child.prevent' }),
+      definition({ id: 'frame.lock.blob', level: 'destructive' }),
+    ]), new Set());
+    rows[0].status = 'pass';
+    rows[1].status = 'fail';
+    rows[3].status = 'warning';
+    rows[4].status = 'fail';
+    const displayed = () => partitionRows(rows).runnable.map((row) => row.id);
+    expect(displayed()).toEqual(['csp.meta.first', 'frame.lock.blob', 'origin.null', 'child.prevent']);
+    expect(partitionRows(rows).unavailable.map((row) => row.id)).toEqual(['runtime.relay']);
+    expect(runAllOrder(rows)).toEqual(['origin.null', 'csp.meta.first', 'child.prevent']);
+    rows[1].status = 'running';
+    expect(displayed()).toEqual(['frame.lock.blob', 'origin.null', 'csp.meta.first', 'child.prevent']);
+    rows[1].status = 'pass';
+    rows[4].status = 'pending';
+    expect(displayed()).toEqual(['origin.null', 'csp.meta.first', 'child.prevent', 'frame.lock.blob']);
+  });
+});
+
 describe('domain availability', () => {
   const def = (id: string, domains?: string[]): ProbeDefinition => ({
     id, level: 'runtime-mediated', category: 'c', probe: id, expected: 'e', expectedResult: 'present',

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { probeCatalog, levelLabels, type ProbeLevel } from './lib/probes';
   import { type ProbeStatus } from './lib/probe-result';
   import {
@@ -29,11 +30,13 @@
 
   let visibleColumns = $state<ColumnId[]>([...DEFAULT_VISIBLE_COLUMNS]);
   let settingsOpen = $state(false);
+  const narrow = new MediaQuery('(max-width: 600px)');
   /** 'memory' until NAP-STORAGE is confirmed, then 'storage' (or 'error' when a write failed). */
   let persistence = $state<'memory' | 'storage' | 'error'>('memory');
   const preferenceStore = resolvePreferenceStore(window);
 
   const visible = $derived(new Set(visibleColumns));
+  const stacked = $derived(narrow.current && visibleColumns.every((id) => DEFAULT_VISIBLE_COLUMNS.includes(id)));
   const isVisible = (id: ColumnId) => visible.has(id);
 
   const statusLabels: Record<ProbeStatus, string> = {
@@ -151,14 +154,25 @@
             {#if isVisible('lastRun')}<td class="col-lastRun" data-col="lastRun">{row.lastRun}</td>{/if}
           </tr>
   {/snippet}
+
+{#snippet levels()}
+  <div class="levels" aria-label="Probe levels">
+    {#each Object.entries(levelCounts) as [level, count]}
+      <span class="level-chip level-{level}"><b>{count}</b>{levelLabels[level as ProbeLevel]}</span>
+    {/each}
+  </div>
+{/snippet}
+
+{#snippet legend()}
+  <p class="legend">
+    <b>pass</b> boundary held · <b>fail</b> NIP-5D requirement violated · <b>warning</b> recommendation missed or result unconfirmed · <b>info</b> observation only · <b>destructive</b> may end this session. Run all performs only safe prechecks for these probes.
+  </p>
+{/snippet}
+
 <main data-testid="security-lab" data-run-state={runState}>
   <header class="mast">
     <div class="actions">
-      <div class="levels" aria-label="Probe levels">
-        {#each Object.entries(levelCounts) as [level, count]}
-          <span class="level-chip level-{level}"><b>{count}</b>{levelLabels[level as ProbeLevel]}</span>
-        {/each}
-      </div>
+      {#if !narrow.current}{@render levels()}{/if}
       <div class="buttons">
         <button
           class="settings-toggle"
@@ -168,8 +182,8 @@
           aria-controls="column-settings"
           data-testid="toggle-settings"
         >columns ({visibleColumns.length}/{COLUMNS.length})</button>
-        <button onclick={runAll} disabled={runningAll} data-testid="run-all-probes">
-          {runningAll ? 'running' : 'run all (non-destructive)'}
+        <button onclick={runAll} disabled={runningAll} title="Run all non-destructive checks" data-testid="run-all-probes">
+          {runningAll ? 'running' : narrow.current ? 'run all' : 'run all (non-destructive)'}
         </button>
       </div>
     </div>
@@ -209,19 +223,25 @@
 
   <section class="summary" aria-label="Probe status summary" data-testid="summary">
     <span class="status-pass"><b data-testid="count-pass">{counts.pass}</b> pass</span>
-    <span class="status-fail"><b data-testid="count-fail">{counts.fail}</b> fail</span>
+    <span class="status-fail" class:has-failures={counts.fail > 0}><b data-testid="count-fail">{counts.fail}</b> fail</span>
     <span class="status-warning"><b data-testid="count-warning">{counts.warning}</b> warning</span>
     <span class="status-info"><b data-testid="count-info">{counts.info}</b> info</span>
     <span class="status-skipped"><b data-testid="count-skipped">{counts.skipped}</b> skipped</span>
-    <span class="status-pending"><b data-testid="count-pending">{counts.pending + counts.running}</b> pending/running</span>
+    <span class="status-pending"><b data-testid="count-pending">{counts.pending + counts.running}</b> {counts.running ? 'pending/running' : 'pending'}</span>
   </section>
 
-  <p class="legend">
-    <b>pass</b> boundary held · <b>fail</b> a NIP-5D MUST was violated · <b>warning</b> a SHOULD was not followed or the runtime path could not be confirmed · <b>info</b> observation only (documented non-guarantee or allowed capability) · <b>destructive</b> checks may end this session. Run all only performs their safe prechecks.
-  </p>
+  {#if narrow.current}
+    <details>
+      <summary>Probe guide</summary>
+      {@render levels()}
+      {@render legend()}
+    </details>
+  {:else}
+    {@render legend()}
+  {/if}
 
   <section class="table-shell" aria-label="Security boundary probe table">
-    <table class:compact={visibleColumns.length <= 5}>
+    <table class:compact={visibleColumns.length <= 5} class:stacked>
       <thead>
         <tr>
           {#each COLUMNS as column (column.id)}
@@ -348,6 +368,24 @@
   .levels b,
   .summary b {
     color: var(--lab-accent);
+  }
+
+  .summary .has-failures {
+    order: -1;
+    border-color: var(--lab-danger);
+    color: var(--lab-text);
+  }
+
+  .summary .has-failures b {
+    color: inherit;
+  }
+
+  tr[data-status="fail"] td {
+    background: color-mix(in srgb, var(--lab-danger) 8%, var(--lab-bg));
+  }
+
+  table:not(.stacked) tr[data-status="fail"] td:first-child {
+    box-shadow: inset 3px 0 var(--lab-danger);
   }
 
   .legend {
@@ -634,7 +672,7 @@
   .status-fail {
     background: color-mix(in srgb, var(--lab-danger) 14%, transparent);
     border-color: color-mix(in srgb, var(--lab-danger) 55%, var(--lab-border));
-    color: var(--lab-danger);
+    color: color-mix(in srgb, var(--lab-danger) 62%, var(--lab-text));
   }
 
   .status-fail .status-dot {
@@ -675,6 +713,88 @@
   .status-pending .status-dot,
   .status-skipped .status-dot {
     background: var(--lab-text-muted);
+  }
+
+  /* Keep the default evidence next to its probe in small shell panes. */
+  .stacked,
+  .stacked tbody {
+    display: block;
+  }
+
+  .stacked thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .stacked tr {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    border-bottom: 1px solid var(--lab-border);
+  }
+
+  .stacked td {
+    border: 0;
+    padding: 4px 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .stacked td:not(.run-cell, .status-cell),
+  .stacked th {
+    grid-column: 1 / -1;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .stacked .col-probe {
+    font-weight: 700;
+  }
+
+  .stacked .value-observed {
+    white-space: normal;
+  }
+
+  .stacked tr[data-status="fail"] {
+    border-left: 3px solid var(--lab-danger);
+  }
+
+  @media (max-width: 600px) {
+    main {
+      padding: 6px;
+      gap: 6px;
+    }
+
+    .buttons {
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .summary {
+      gap: 4px;
+    }
+
+    .summary span {
+      gap: 4px;
+      padding: 2px 4px;
+    }
+
+    .column-list {
+      grid-template-columns: 1fr;
+    }
+
+    summary {
+      cursor: pointer;
+      color: var(--lab-text-muted);
+    }
+  }
+
+  @media (max-width: 260px) {
+    .summary span {
+      font-size: 10px;
+      padding: 1px 3px;
+    }
   }
 
   @media (max-width: 720px) {
