@@ -67,6 +67,7 @@ pnpm test:conformance
 ## 6. Preview, then deploy
 
 ```bash
+napplet build
 napplet deploy --dry-run
 napplet deploy
 ```

@@ -101,6 +101,7 @@ npx skills add napplet/web
 pnpm install
 # Ask your agent to build the napplet.
 pnpm verify
+napplet build
 napplet deploy --dry-run
 napplet deploy
 ```
@@ -110,6 +111,7 @@ What each step does:
 - `napplet create` delegates to `@napplet/boilerplate` and creates the starter only.
 - `napplet init` owns deployment name, title, description, archetype roles and conventions, discovery topics, relays, and Blossom servers in `.napplet/config.yaml`; scripts can pass the same fields explicitly.
 - `npx skills add napplet/web` installs the `napplet-*` agent skills through the skills.sh CLI (Claude Code, Codex, Cursor, and 70+ other agents); it is not a `napplet` subcommand.
+- `napplet build` builds the artifact reproducibly and prints its sha256; see [`build`](#build).
 - `napplet debug` prints resolved config, discovered napplets, deploy targets, manifest templates, and signing readiness without uploading or publishing. Manifest template failures (for example a missing description, or built files a current deploy would drop) are reported in `manifests.error` instead of aborting, and `--format current` is accepted for symmetry with deploy.
 - `napplet deploy --dry-run` builds the same deploy plan and signed manifest events without network writes. Interactive terminals get a readable report with copyable NIP-19 pointers.
 - `napplet deploy` uploads files to configured Blossom servers and publishes signed root, named, and optional snapshot manifest events to configured relays. Use `--json` for CI / machine output.
@@ -136,6 +138,7 @@ Deploy accepts `--source-dir`, `--description`, repeated `--relay`, and repeated
 napplet guide
 napplet create <directory> [--template <path-or-url>] [--force]
 napplet init [--force] [--root] [--source-dir <dir>] [--name <dtag>] [--title <title>] [--description <text>] [--archetype <napplet:archetype/intent>] [--topic <word>] [--relay <url>] [--server <url>] [--proxy <url>]
+napplet build [<directory>] [--expect <sha256>] [--check] [--out <dir>] [--json]
 napplet discover [--config <file>] [--all]
 napplet debug [--format current] [--config <file>] [--all] [--root] [--name <dtag>] [--snapshot] [--sec <secret>]
 napplet deploy [--format current] [--config <file>] [--all] [--root] [--name <dtag>] [--snapshot] [--sec <secret>] [--prompt-sec] [--zapstore | --no-zapstore] [--no-screenshot] [--screenshot [<preview-url>]] [--proxy <url>] [--dry-run] [--json]
@@ -190,6 +193,27 @@ metadata:
 Valid config metadata takes precedence over title/description/archetype defaults found in built HTML or the Vite plugin sidecar. Legacy configs without `metadata` retain their existing fallback behavior. Each object emits independent current tags: `["z", "note"]` and `["i", "napplet:note/open"]`; optional `params` lists advertised parameter names. Under [NAP-INTENT](https://github.com/napplet/naps/blob/master/naps/NAP-INTENT.md#manifest-catalog-contract), a convention is eligible for dispatch only when its archetype segment matches a `z` role on the same manifest. A metadata-free template keeps its canonical archetype tags; providing `metadata.archetypes` replaces those tags with the configured objects. A domain listed as both required and optional is emitted only as `O`, matching the Vite plugin. Each `metadata.topics` entry is emitted as a `["t", "<topic>"]` hashtag tag after trimming, dropping a leading `#`, lowercasing, and deduplicating; empty or multi-word topics are rejected. Configured topics replace sidecar `t` tags, and sidecar `t` tags pass through when `metadata.topics` is absent. NIP-5D doesn't define topics, so clients may use them for discovery or ignore them.
 
 This non-normative guide defers to the living [NAP-INTENT](https://github.com/napplet/naps/blob/master/naps/NAP-INTENT.md) specification. Manifest convention identities are queryless and fragment-free; parameter values belong to invocation payloads.
+
+### `build`
+
+`napplet build` builds the single-file artifact so that the same source gives the same `index.html` sha256, on the publisher's machine and on anyone else's. It prints the hash and writes the build to the project's `dist/`, ready for `napplet deploy`.
+
+```sh
+napplet build
+napplet build --check
+napplet build --expect <sha256-from-the-publisher>
+```
+
+To get there it controls the inputs that otherwise differ between machines:
+
+- **Source.** In a git checkout it builds the committed files with LF line endings, so `.env.local`, other ignored or untracked files and `core.autocrlf` don't reach the artifact. It refuses uncommitted changes to tracked files. Without git (a source archive, or a freshly scaffolded project) it copies the directory, leaving out `node_modules`, the output directory and `*.local` files.
+- **Dependencies.** It installs exactly what `pnpm-lock.yaml` or `package-lock.json` records, and fails without a lockfile.
+- **Tools.** It runs on the CLI's pinned private Node, with the pnpm version in the `packageManager` field (or the CLI's default) or the npm bundled with that Node.
+- **Environment.** Your shell's `VITE_*` and other variables are hidden from the build. Only basics such as `PATH`, the home and temp directories and proxy settings pass through, with `TZ=UTC` and `NODE_ENV=production`.
+
+`--check` builds twice and fails if the two differ, which catches timestamps and random values in the build itself. `--expect` exits `1` on a different hash. `--out <dir>` names the output directory when it isn't `dist`, and `--json` reports the hash, source commit and tool versions.
+
+What it can't control: a build script that reads the network or an absolute path outside the project, and dependencies that point outside the source (such as `file:../`). A publisher and a verifier should use the same CLI version, since it chooses the Node version. Settings a build needs have to be in committed files. The hash covers `index.html` only; to check a published napplet, compare it with the manifest's `x` tag, after checking out the revision the publisher built.
 
 ### `discover`
 
