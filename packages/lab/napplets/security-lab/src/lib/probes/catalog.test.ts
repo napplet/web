@@ -63,9 +63,18 @@ describe('probe catalog', () => {
       'nested.hello.dropped', 'revoke.child.blank',
       // Identity revocation (destructive)
       'revoke.window.message', 'revoke.forged.result', 'revoke.second.hello', 'revoke.self.navigation',
-      // kehto/web#382: host-page frame-src lock against self-replacement with unverified documents
+      // NIP-5D §Identity: host-page frame-src lock against self-replacement with unverified documents
       'frame.lock.blob',
     ]));
+  });
+
+  it('requires host navigation prevention separately from second-load revocation', () => {
+    const rows = createRows(destructiveProbes);
+    const lock = rows.find((row) => row.id === 'frame.lock.blob');
+    expect(lock).toMatchObject({ level: 'destructive', expectedResult: 'denied', severity: 'critical' });
+    expect(lock?.evidence).toContain("frame-src 'none'");
+    expect(runAllOrder(rows)).not.toContain('frame.lock.blob');
+    expect(rows.find((row) => row.id === 'revoke.self.navigation')?.expectedResult).toBe('revoked');
   });
 
   it('has a runtime probe for every declared R domain and the optional theme domain', () => {

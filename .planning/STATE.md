@@ -570,6 +570,7 @@ Full decision log in PROJECT.md Key Decisions table. Recent decisions affecting 
 
 | Quick ID | Task | Date | Commit | Artifacts |
 |----------|------|------|--------|-----------|
+| 261213-kwz | Security Lab checks host navigation prevention and shows failed probes first | 2026-12-13 | 45560b75, 9a04beaf | [261213-kwz](./quick/261213-kwz-security-lab-sandbox-review-and-failures/) |
 | 261209-k4d | Security Lab declares every NAP domain optional; probes the shell cannot run are blurred under "Can't run in this shell" | 2026-12-09 | feat/lab-optional-domains | [261209-k4d](./quick/261209-k4d-lab-optional-domains/) |
 | 261209-h7r | Security Lab: run all settles destructive probes through revocation-free prechecks; child probes listed above manual-only ones | 2026-12-09 | feat/lab-auto-run-non-revoking | [261209-h7r](./quick/261209-h7r-lab-auto-run-non-revoking/) |
 | 261209-g2u | Security Lab tracks NIP-5D a3b2cfbe: child-context, WebRTC removal, resource-hint and CSP MUST probes; Paja 0.41.3 lock modes | 2026-12-09 | feat/lab-nip5d-child-context-webrtc | [261209-g2u](./quick/261209-g2u-lab-nip5d-child-context-webrtc/) |

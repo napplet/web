@@ -21,8 +21,15 @@ export const PRECHECKED_INITIAL_RESULT: ProbeResult = {
   status: 'pending',
 };
 
-export function initialResult(definition: Pick<ProbeDefinition, 'level' | 'precheck'>): ProbeResult {
+export function initialResult(definition: Pick<ProbeDefinition, 'level' | 'precheck' | 'expectedResult'>): ProbeResult {
   if (definition.level !== 'destructive') return INITIAL_RESULT;
+  if (definition.expectedResult === 'denied') {
+    return {
+      status: 'pending',
+      observed: 'Manual only',
+      evidence: "May end this session. Check the host for an enforced frame-src 'none' violation. Revocation alone is inconclusive.",
+    };
+  }
   return definition.precheck ? PRECHECKED_INITIAL_RESULT : DESTRUCTIVE_INITIAL_RESULT;
 }
 
@@ -31,7 +38,7 @@ export function createRows(definitions: readonly ProbeDefinition[]): ProbeRow[] 
 }
 
 /**
- * Destructive probes end the session on a compliant shell, so "run all" never
+ * Destructive probes can end the session on a compliant shell, so "run all" never
  * runs them. It does run their precheck when they have one: that can never
  * trip revocation, and settles the probe when the shell prevented the action.
  */
@@ -79,9 +86,17 @@ export function isUnavailable(row: Pick<ProbeRow, 'observed' | 'status'>): boole
   return row.status === 'skipped' && row.observed === UNAVAILABLE_OBSERVED;
 }
 
-/** Runnable rows first, in catalog order; then the rows this shell cannot run. */
+/** Stable display partition by failure and availability. */
 export function partitionRows<T extends Pick<ProbeRow, 'observed' | 'status'>>(rows: readonly T[]): { runnable: T[]; unavailable: T[] } {
-  return { runnable: rows.filter((row) => !isUnavailable(row)), unavailable: rows.filter(isUnavailable) };
+  const failures: T[] = [];
+  const other: T[] = [];
+  const unavailable: T[] = [];
+  for (const row of rows) {
+    if (row.status === 'fail') failures.push(row);
+    else if (isUnavailable(row)) unavailable.push(row);
+    else other.push(row);
+  }
+  return { runnable: [...failures, ...other], unavailable };
 }
 
 export function runAllOrder(rows: readonly ProbeRow[]): string[] {
