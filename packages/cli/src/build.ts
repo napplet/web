@@ -224,7 +224,25 @@ async function findSource(
     return { kind: "git", root, project, commit: await git(root, "rev-parse", "--verify", "HEAD") };
   }
   const root = await workspaceRoot(directory);
+  await warnAboutEnvFiles(directory, log);
   return { kind: "directory", root, project: relative(root, directory) };
+}
+
+/** Vite reads these into the artifact, and templates usually gitignore them. */
+async function warnAboutEnvFiles(directory: string, log: (message: string) => void): Promise<void> {
+  const names: string[] = [];
+  for await (const entry of Deno.readDir(directory)) {
+    if (/^\.env(\..+)?$/.test(entry.name) && !/\.(local|example)$/.test(entry.name)) {
+      names.push(entry.name);
+    }
+  }
+  if (names.length) {
+    log(
+      `Warning: ${
+        names.sort().join(", ")
+      } is part of this build. Ship it with the source, or others will get a different hash.`,
+    );
+  }
 }
 
 /** Without git, the tree is the project, or the workspace above it that holds its lockfile. */

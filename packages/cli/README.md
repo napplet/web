@@ -206,7 +206,7 @@ napplet build --expect <sha256-from-the-publisher>
 
 To get there it controls the inputs that otherwise differ between machines:
 
-- **Source.** In a git checkout it builds the committed files with LF line endings, so `.env.local`, other ignored or untracked files and `core.autocrlf` don't reach the artifact. It refuses uncommitted changes to tracked files. Without git (a source archive, or a freshly scaffolded project) it copies the directory, leaving out `node_modules`, the output directory and `*.local` files.
+- **Source.** In a git checkout it builds the committed files with LF line endings, so `.env.local`, other ignored or untracked files and `core.autocrlf` don't reach the artifact. It refuses uncommitted changes to tracked files. Without git (a source archive, or a freshly scaffolded project) it copies the directory, leaving out `node_modules`, the output directory and `*.local` files. Other `.env` files are built in there, and the CLI warns about them: if they don't ship with your source, nobody else can reproduce the hash.
 - **Dependencies.** It installs exactly what `pnpm-lock.yaml` or `package-lock.json` records, and fails without a lockfile.
 - **Tools.** It runs on the CLI's pinned private Node, with the pnpm version in the `packageManager` field (or the CLI's default) or the npm bundled with that Node.
 - **Environment.** Your shell's `VITE_*` and other variables are hidden from the build. Only basics such as `PATH`, the home and temp directories and proxy settings pass through, with `TZ=UTC` and `NODE_ENV=production`.

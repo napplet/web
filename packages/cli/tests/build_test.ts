@@ -139,11 +139,16 @@ Deno.test("build without git ignores *.local files and reaches the workspace loc
     await Deno.rename(joinPath(app, "pnpm-lock.yaml"), joinPath(dir, "pnpm-lock.yaml"));
     await Deno.writeTextFile(joinPath(dir, "pnpm-workspace.yaml"), "packages: ['apps/*']\n");
     await Deno.writeTextFile(joinPath(app, ".env.local"), "VITE_API=mine\n");
+    await Deno.writeTextFile(joinPath(app, ".env.production"), "VITE_API=theirs\n");
 
     const tools = fakeTools();
     const result = await buildNapplet({ ...tools, directory: app });
 
     assertEquals(result.source, "directory");
+    assert(
+      tools.logs.some((line) => line.startsWith("Warning: .env.production ")),
+      "env files are reported",
+    );
     assertEquals(await Deno.readTextFile(result.artifact), "<p>\nhello\n</p>\n");
     assertEquals(tools.calls[1].args, ["--filter", "{./apps/one}...", "run", "build"]);
   });
