@@ -10,6 +10,8 @@ export interface CommandOptions {
   cwd?: string;
   input?: string;
   env?: Record<string, string>;
+  /** Give the child only `env`, not the parent's variables. */
+  clearEnv?: boolean;
 }
 
 /** CommandRunner union used by subprocess execution helpers. */
@@ -30,6 +32,7 @@ export async function runCommand(
     args,
     cwd: options.cwd ?? Deno.cwd(),
     env: options.env,
+    clearEnv: options.clearEnv,
     stdin: options.input === undefined ? "null" : "piped",
     stdout: "piped",
     stderr: "piped",

@@ -55,6 +55,7 @@
  * @packageDocumentation
  */
 
+export * from "./build.ts";
 export * from "./config.ts";
 export { migrateConfig, type ConfigMigrationOptions } from "./config-migration.ts";
 export * from "./deploy-plan.ts";
