@@ -170,6 +170,7 @@ Some domains with notable recent work (each guide is non-normative and defers to
 | `catalog` | Read-only, caller-scoped snapshot of runnable napplets via `catalog.get()`. | [catalog](apps/docs/naps/catalog.md) | [draft](https://github.com/napplet/naps/pull/95) |
 | `torrent` | Runtime-owned download/seed jobs, verified reads, metadata export, and live settings. | [torrent](apps/docs/naps/torrent.md) | [draft](https://github.com/napplet/naps/blob/nap-torrent/naps/NAP-TORRENT.md) |
 | `soulseek` | Network search, peer share browsing, paged result snapshots, and endpoint-owned downloads. | [soulseek](apps/docs/naps/soulseek.md) | [draft](https://github.com/napplet/naps/pull/135) |
+| `rendezvous` | Host, discover, and join live sessions across shells with shell-owned signaling, admission, and privacy posture. Provisional: the proposal is not on the NAP track yet. | [rendezvous](apps/docs/naps/rendezvous.md) | [off-track proposal](https://github.com/napplet/naps/pull/163) |
 
 ## Project structure
 

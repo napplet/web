@@ -81,6 +81,7 @@ intent dispatch: <none | invoke/open request + how acceptance and onDelivery dri
 
 - Subscribing to a queried topic (`inc.on('napplet:profile/open?pubkey=…')`) — never matches; subscribe to the queryless identity.
 - Treating a topic as a schema (`if (topic.endsWith('/open')) payload.pubkey…`) — validate the payload itself.
+- Using `inc` to reach peers on other shells or devices — INC stays inside one runtime. Cross-shell live sessions belong to the provisional `rendezvous` binding of the off-track [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163) (see `napplet-build`).
 - Adding `inc` or `intent` to manifest `requires` for an optional handoff — gate on `window.napplet?.inc` / `?.intent` and hide the affordance when absent.
 - Inventing delivery identifiers, acknowledgement lifecycles or version negotiation. `IntentDelivery` has no `id` under the [delivery draft](https://github.com/napplet/naps/pull/128); the invoking napplet receives acceptance, not a completion receipt.
 

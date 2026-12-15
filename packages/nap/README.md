@@ -1,6 +1,6 @@
 # @napplet/nap
 
-> Every active napplet NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, serial, fs, common, dm, shell, gamepad, llm, blossom, catalog, torrent, soulseek) as layered subpath exports. The package name remains `@napplet/nap` for compatibility.
+> Every active napplet NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, serial, fs, common, dm, shell, gamepad, llm, blossom, catalog, torrent, soulseek, rendezvous) as layered subpath exports. The package name remains `@napplet/nap` for compatibility.
 
 NAP proposal status and shipped implementation maturity are separate. All capabilities can change. Inspect `NAP_IMPLEMENTATIONS` from `@napplet/core` and use `selectNapDomains` for local host opt-in policy. See [maturity and opt-in guidance](https://napplet.run/docs/naps/maturity.html).
 
@@ -91,6 +91,7 @@ Each domain is an independent subpath. Barrel imports bundle types + shim instal
 | fs | `@napplet/nap/fs` | `@napplet/nap/fs/types` | `@napplet/nap/fs/shim` | `@napplet/nap/fs/sdk` | Shell-mediated virtual filesystem access — `info`/`pickFile`/`pickFiles`/`pickDirectory`/`pickSaveFile`/`stat`/`list`/`read`/`write`/`mkdir`/`remove`/`move`/`watch`/`unwatch`/`onChanged`; runtime owns host paths, mounts, backing store, policy, and authorization. Byte payloads use standard padded base64 text on the JSON wire |
 | llm | `@napplet/nap/llm` | `@napplet/nap/llm/types` | `@napplet/nap/llm/shim` | `@napplet/nap/llm/sdk` | User-selected, runtime-mediated language model inference — `select`/`describe`/`generate`/`cancel`; generations are stateless, may stream ordered `llm.delta` text, and expose `requestId`; shell owns connections, credentials, consent, and provider access |
 | soulseek | `@napplet/nap/soulseek` | `@napplet/nap/soulseek/types` | `@napplet/nap/soulseek/shim` | `@napplet/nap/soulseek/sdk` | Runtime-mediated Soulseek discovery and downloads — `info`/`search`/`browse`/`results`/`stop`/`download`/`transfers`/`status`/`pause`/`resume`/`cancel`/`read`/`save`/`release`; shell owns the account, peers, storage, content disclosure, and saving. Byte counts are canonical decimal text |
+| rendezvous | `@napplet/nap/rendezvous` | `@napplet/nap/rendezvous/types` | `@napplet/nap/rendezvous/shim` | `@napplet/nap/rendezvous/sdk` | Cross-shell live sessions (off-track proposal) — `info`/`host`/`update`/`list`/`join`/`invite`/`admit`/`send`/`sendBytes`/`close`/`onEvent`; shell owns consent, signaling, discovery, admission, and peer connections |
 | dm | `@napplet/nap/dm` | `@napplet/nap/dm/types` | `@napplet/nap/dm/shim` | `@napplet/nap/dm/sdk` | Runtime-mediated direct messages — `status`/`conversations`/`messages`/`send`/`subscribe`/`unsubscribe`/`onMessage`; shell owns signing, encryption, relay routing, storage, and policy |
 | catalog | `@napplet/nap/catalog` | `@napplet/nap/catalog/types` | `@napplet/nap/catalog/shim` | `@napplet/nap/catalog/sdk` | Read-only available napplets and current handler selectors |
 | torrent | `@napplet/nap/torrent` | `@napplet/nap/torrent/types` | `@napplet/nap/torrent/shim` | `@napplet/nap/torrent/sdk` | Runtime-owned download/seed jobs, verified file reads, metadata export, settings, and job listeners |
@@ -237,7 +238,7 @@ import { mediaCreateSession } from '@napplet/nap/media/sdk';
 import type { MediaNapMessage } from '@napplet/nap/media/types';
 ```
 
-Domain barrels are also available at `@napplet/nap/relay`, `@napplet/nap/storage`, `@napplet/nap/inc`, `@napplet/nap/keys`, `@napplet/nap/theme`, `@napplet/nap/media`, `@napplet/nap/notify`, `@napplet/nap/identity`, `@napplet/nap/config`, `@napplet/nap/resource`, `@napplet/nap/cvm`, `@napplet/nap/outbox`, `@napplet/nap/upload`, `@napplet/nap/intent`, `@napplet/nap/ble`, `@napplet/nap/webrtc`, `@napplet/nap/link`, `@napplet/nap/count`, `@napplet/nap/lists`, `@napplet/nap/common`, `@napplet/nap/serial`, `@napplet/nap/fs`, `@napplet/nap/dm`, `@napplet/nap/shell`, `@napplet/nap/gamepad`, `@napplet/nap/llm`, `@napplet/nap/catalog`, and `@napplet/nap/soulseek`.
+Domain barrels are also available at `@napplet/nap/relay`, `@napplet/nap/storage`, `@napplet/nap/inc`, `@napplet/nap/keys`, `@napplet/nap/theme`, `@napplet/nap/media`, `@napplet/nap/notify`, `@napplet/nap/identity`, `@napplet/nap/config`, `@napplet/nap/resource`, `@napplet/nap/cvm`, `@napplet/nap/outbox`, `@napplet/nap/upload`, `@napplet/nap/intent`, `@napplet/nap/ble`, `@napplet/nap/webrtc`, `@napplet/nap/link`, `@napplet/nap/count`, `@napplet/nap/lists`, `@napplet/nap/common`, `@napplet/nap/serial`, `@napplet/nap/fs`, `@napplet/nap/dm`, `@napplet/nap/shell`, `@napplet/nap/gamepad`, `@napplet/nap/llm`, `@napplet/nap/catalog`, `@napplet/nap/soulseek`, and `@napplet/nap/rendezvous`.
 
 ## Optional Peer Dependency
 
@@ -346,3 +347,7 @@ The [NAP-CATALOG draft](https://github.com/napplet/naps/pull/95) is available at
 ### Runtime-mediated Soulseek
 
 `@napplet/nap/soulseek` provides the barrel, `types`, `shim`, and `sdk` subpaths for all 14 NAP-SOULSEEK operations. SDK helpers use the `soulseek` prefix, such as `soulseekSearch`, `soulseekResults`, and `soulseekRead`; `isSoulseekFailure` recognizes rejections that carry a specification error code, and `SOULSEEK_ERROR_CODES` lists the closed set. Search and browse acknowledgments mean admission, not completion; `download` admits a transfer against a frozen file handle the runtime issued. Handles are endpoint-scoped and never survive a reload. This non-normative guidance defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Cross-shell live sessions
+
+`@napplet/nap/rendezvous` provides the barrel, `types`, `shim`, and `sdk` subpaths for the NAP-RENDEZVOUS operations. SDK helpers use the `rendezvous` prefix, such as `rendezvousHost`, `rendezvousJoin`, and `rendezvousSend`; `isRendezvousFailure` recognizes rejections that carry a proposal `reason`, and `RENDEZVOUS_FAILURE_REASONS` lists the closed set. `send` and `sendBytes` acknowledge local queueing, not delivery; `onEvent` is a local listener only. Session, listing, invite, request, and peer ids are endpoint-scoped. This non-normative guidance defers to the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

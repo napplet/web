@@ -3,7 +3,7 @@
 > Every active napplet NAP domain as layered subpath exports. The package name remains
 > `@napplet/nap` for compatibility.
 
-`@napplet/nap` ships every active NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, common, serial, fs, dm, llm, catalog, torrent, soulseek) as independent, tree-shakable subpaths. It sits between the shim/sdk and [`@napplet/core`](./core) in the dependency graph.
+`@napplet/nap` ships every active NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, common, serial, fs, dm, llm, catalog, torrent, soulseek, rendezvous) as independent, tree-shakable subpaths. It sits between the shim/sdk and [`@napplet/core`](./core) in the dependency graph.
 
 - **npm:** [`@napplet/nap`](https://www.npmjs.com/package/@napplet/nap)
 - **JSR:** [`@napplet/nap`](https://jsr.io/@napplet/nap)
@@ -196,3 +196,7 @@ Import `catalogGet` from `@napplet/nap/catalog/sdk`. The catalog domain also has
 ### Runtime-mediated Soulseek
 
 `@napplet/nap/soulseek` provides the barrel, `types`, `shim`, and `sdk` subpaths for all 14 NAP-SOULSEEK operations. SDK helpers use the `soulseek` prefix, such as `soulseekSearch`, `soulseekResults`, and `soulseekRead`, and `isSoulseekFailure` recognizes rejections that carry a specification error code. Search and browse acknowledgments mean admission, not completion; downloads are admitted against frozen file handles the runtime issued. This non-normative guidance defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Cross-shell live sessions
+
+`@napplet/nap/rendezvous` provides the barrel, `types`, `shim`, and `sdk` subpaths for the NAP-RENDEZVOUS operations. SDK helpers use the `rendezvous` prefix, such as `rendezvousHost`, `rendezvousJoin`, and `rendezvousSend`; `isRendezvousFailure` recognizes rejections that carry a proposal `reason`, and `RENDEZVOUS_FAILURE_REASONS` lists the closed set. `send` and `sendBytes` acknowledge local queueing, not delivery; `onEvent` is a local listener only. Session, listing, invite, request, and peer ids are endpoint-scoped. This non-normative guidance defers to the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

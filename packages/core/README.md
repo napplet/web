@@ -76,14 +76,14 @@ interface RelaySubscribe extends NappletMessage {
 }
 ```
 
-The `type` field domain prefix (`relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `shell`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`) routes messages to the correct NAP handler via `dispatch()`.
+The `type` field domain prefix (`relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `shell`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`, `rendezvous`) routes messages to the correct NAP handler via `dispatch()`.
 
 #### `NapDomain`
 
 String literal union of the NAP capability domains.
 
 ```ts
-type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek';
+type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek' | 'rendezvous';
 ```
 
 | Domain    | Scope                                    |
@@ -114,13 +114,14 @@ type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | '
 | `llm` | User-selected, runtime-mediated language model inference |
 | `torrent` | Runtime-owned torrent transfers and verified content access |
 | `soulseek` | Runtime-mediated Soulseek discovery and downloads |
+| `rendezvous` | Cross-shell live session discovery, admission, and peer messaging (off-track proposal) |
 
 #### `NAP_DOMAINS`
 
 Runtime constant array of all NAP domain strings. Useful for iteration and validation.
 
 ```ts
-const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek'];
+const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek', 'rendezvous'];
 
 for (const domain of NAP_DOMAINS) {
   console.log(`Checking support for: ${domain}`);
@@ -462,3 +463,7 @@ This non-normative type guide follows the [NAP-NAVIGATION draft](https://github.
 ### Soulseek types
 
 `SoulseekApi`, the Soulseek records (`SoulseekInfo`, `SoulseekQuery`, `SoulseekFile`, `SoulseekQueryPage`, `SoulseekTransfer`, `SoulseekChunk`, `SoulseekFailure`), and the `soulseek` domain describe the optional `NappletGlobal.soulseek` binding. Byte counts are canonical decimal text and failures use the closed `SoulseekErrorCode` set. This non-normative type guide defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Rendezvous types
+
+`RendezvousApi`, the rendezvous records (`RendezvousInfo`, `RendezvousHostRequest`, `RendezvousJoinRequest`, `RendezvousSessionInfo`, `RendezvousListing`, `RendezvousPeerInfo`, `RendezvousEvent`, `RendezvousFailure`), and the `rendezvous` domain describe the optional `NappletGlobal.rendezvous` binding. Failures carry a `RendezvousFailureReason`; byte payloads are canonical padded base64 text. This non-normative type guide defers to the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

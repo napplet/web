@@ -193,3 +193,7 @@ Select `torrent` in `installNappletGlobal({ domains: ['torrent'] })` or the equi
 ### Soulseek runtime binding
 
 Select `soulseek` in `installNappletGlobal({ domains: ['soulseek'] })` or the equivalent runtime prelude options to expose `window.napplet.soulseek`. The binding forwards all 14 operations, correlates each result by `id` and type, and rejects a `Failure` as an error carrying the specification code. NAP-SOULSEEK defines no unsolicited messages, so nothing is pushed. Installing the binding supplies no account, backend, or consent: the host provides policy-bound handlers, endpoint-scoped handles, storage, and prompts. See the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Rendezvous runtime binding
+
+Select `rendezvous` in `installNappletGlobal({ domains: ['rendezvous'] })` or the equivalent runtime prelude options to expose `window.napplet.rendezvous`. The binding forwards all ten request operations, correlates each result by `id` and type, rejects an error result as a `RendezvousError` carrying the proposal's `reason`, and routes `rendezvous.event` pushes to local `onEvent` listeners. Installing the binding supplies no signaling, peers, or consent: the host provides policy-bound handlers, endpoint-scoped sessions, and prompts. See the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

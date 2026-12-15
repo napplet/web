@@ -151,3 +151,7 @@ Requirement inference recognizes static `@napplet/nap/torrent` and `@napplet/sdk
 ### Soulseek declarations
 
 Requirement inference recognizes static `@napplet/nap/soulseek` and `@napplet/sdk/soulseek` imports and direct `window.napplet.soulseek` access. Root SDK namespace imports are not inferred; declare their domain explicitly. Use `requires: ['soulseek']` when discovery or downloads are the napplet's core task, or `optional: ['soulseek']` with a presence check for an enhancement. Manifest declarations start no searches and grant no consent. See the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Rendezvous declarations
+
+Requirement inference recognizes static `@napplet/nap/rendezvous` and `@napplet/sdk/rendezvous` imports and direct `window.napplet.rendezvous` access. Root SDK namespace imports are not inferred; declare their domain explicitly. Use `requires: ['rendezvous']` when live sessions are the napplet's core task, or `optional: ['rendezvous']` with a presence check for an enhancement. Manifest declarations open no session and grant no consent. See the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

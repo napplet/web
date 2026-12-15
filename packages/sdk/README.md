@@ -428,6 +428,7 @@ These are discriminated union types covering all messages in each NAP domain. Us
 | `LlmNapMessage` | `@napplet/nap/llm` | Four request/result pairs plus the unsolicited `llm.delta`; results carry exactly one of their success field or `error` |
 | `TorrentNapMessage` | `@napplet/nap/torrent` | Request, result, and job push envelopes |
 | `SoulseekNapMessage` | `@napplet/nap/soulseek` | Fourteen request/result pairs; results carry exactly one of `value` or `error` |
+| `RendezvousNapMessage` | `@napplet/nap/rendezvous` | Ten request/result pairs plus the pushed `rendezvous.event`; error results carry `error` and `reason` |
 | `SerialNapMessage` | `@napplet/nap/serial` | Discriminated union of all serial domain messages |
 
 Individual message types (e.g., `RelaySubscribeMessage`, `IdentityGetPublicKeyMessage`) are also re-exported from `@napplet/sdk` for fine-grained typing.
@@ -438,7 +439,7 @@ Each NAP domain has a string constant re-exported from its package:
 
 ```ts
 import { RELAY_DOMAIN, IDENTITY_DOMAIN, STORAGE_DOMAIN, INC_DOMAIN, THEME_DOMAIN, KEYS_DOMAIN, MEDIA_DOMAIN, NOTIFY_DOMAIN, CONFIG_DOMAIN, RESOURCE_DOMAIN, CVM_DOMAIN, OUTBOX_DOMAIN, UPLOAD_DOMAIN, INTENT_DOMAIN, BLE_DOMAIN, WEBRTC_DOMAIN, LINK_DOMAIN, COUNT_DOMAIN, LISTS_DOMAIN, COMMON_DOMAIN, SERIAL_DOMAIN, DM_DOMAIN, LLM_DOMAIN, BLOSSOM_DOMAIN, CATALOG_DOMAIN, TORRENT_DOMAIN, SOULSEEK_DOMAIN } from '@napplet/sdk';
-// Values: 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'ble', 'webrtc', 'link', 'count', 'lists', 'common', 'serial', 'fs', 'dm', 'shell', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek'
+// Values: 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'ble', 'webrtc', 'link', 'count', 'lists', 'common', 'serial', 'fs', 'dm', 'shell', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek', 'rendezvous'
 ```
 
 These constants are re-exported from the individual domain packages. Use property presence for type-safe conditional logic:
@@ -636,3 +637,28 @@ if (window.napplet?.soulseek) {
 ```
 
 Queries are admitted as `collecting` and settle on later polls; `download` acknowledges admission, not completion. File sizes, received counts, and read offsets are canonical decimal text, never numbers. Handles are endpoint-scoped and never survive a reload. The runtime owns the account, peer networking, storage, content disclosure (`read` needs a separate grant), and saving; peer names and paths are untrusted text.
+
+### Rendezvous live sessions
+
+This non-normative guide follows the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163) at revision `9feb17a`. That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn. Import `rendezvous` from `@napplet/sdk` or `@napplet/sdk/rendezvous`; root exports include prefixed helpers such as `rendezvousHost` and `rendezvousSend`. The dedicated subpath also provides bare aliases such as `host` and `send`.
+
+The API exposes `info`, `host`, `update`, `list`, `join`, `invite`, `admit`, `send`, `sendBytes`, `close`, and `onEvent`. `onEvent` is a local listener for runtime-pushed `rendezvous.event` messages and sends nothing on the wire. Each request resolves with the proposal's flat success fields; an error result rejects with a `RendezvousError` carrying the proposal's `reason`, recognizable with `isRendezvousFailure(error)`, while the binding's own transport timeout rejects without a `reason`.
+
+```ts
+import { rendezvous, isRendezvousFailure } from '@napplet/sdk/rendezvous';
+
+if (window.napplet?.rendezvous) {
+  rendezvous.onEvent((event) => {
+    if (event.type === 'message') applyRemote(event.from, event.payload);
+  });
+  try {
+    const { session } = await rendezvous.host({ protocol: 'whiteboard/1', privacy: 'relayed' });
+    await rendezvous.send(session.id, { hello: true });
+  } catch (error) {
+    if (isRendezvousFailure(error)) console.warn(error.reason, error.message);
+    else throw error;
+  }
+}
+```
+
+The shell owns consent, signaling, discovery adverts, invites, NAT traversal, and peer connections; napplets never see keys, SDP, ICE candidates, or raw addresses. `"relayed"` privacy and `"account"` identity fail closed instead of downgrading. `send` resolves on local queueing, not delivery. Listing text and every peer payload are untrusted remote input.

@@ -49,7 +49,7 @@ import {
 - **`NappletMessage`** — base interface for every message: `{ type: string }` in
   `domain.action` format. Concrete message types extend it with payload fields.
 - **`NapDomain`** — string literal union of the NAP capability domains
-  (`'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek'`).
+  (`'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek' | 'rendezvous'`).
 - **`NappletGlobal`** — the runtime-injected `window.napplet` namespace with
   optional domain properties.
 - **`NAP_DOMAINS`** — runtime constant array of all domain strings, for iteration
@@ -185,3 +185,7 @@ The runtime binding retains deliveries until a listener registers. Discovery can
 ## Soulseek types
 
 `SoulseekApi` and the Soulseek records describe `NappletGlobal.soulseek`, an optional domain for runtime-mediated search, peer browsing, paginated query snapshots, endpoint-owned transfers, bounded reads, saving, and release. Byte counts are canonical decimal text and failures use the closed `SoulseekErrorCode` set. See the non-normative [SOULSEEK guide](/naps/soulseek) and living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Rendezvous types
+
+`RendezvousApi`, the rendezvous records (`RendezvousInfo`, `RendezvousHostRequest`, `RendezvousJoinRequest`, `RendezvousSessionInfo`, `RendezvousListing`, `RendezvousPeerInfo`, `RendezvousEvent`, `RendezvousFailure`), and the `rendezvous` domain describe the optional `NappletGlobal.rendezvous` binding. Failures carry a `RendezvousFailureReason`; byte payloads are canonical padded base64 text. This non-normative type guide defers to the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

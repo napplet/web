@@ -111,6 +111,7 @@ export const NAP_DOC_GROUPS: readonly NapDocGroup[] = [
       ble: 'Bluetooth LE / GATT sessions with opaque session ids.',
       serial: 'User-approved serial port sessions.',
       webrtc: 'Runtime-owned WebRTC sessions carrying application payloads.',
+      rendezvous: 'Cross-shell live sessions: discovery, admission, and peer messaging (off-track proposal).',
     },
   },
   {

@@ -38,6 +38,7 @@ Top-level namespaced objects that mirror `window.napplet`:
 - **`llm`** — User-selected, runtime-mediated language model inference: `select`, `describe`, `generate`, `cancel`
 - **`torrent`** — Runtime transfer jobs, verified content access, and job event listeners
 - **`soulseek`** — Runtime-mediated Soulseek search, browsing, paginated results, transfers, bounded reads, saving, and release
+- **`rendezvous`** — Cross-shell live sessions (off-track proposal): `info`, `host`, `update`, `list`, `join`, `invite`, `admit`, `send`, `sendBytes`, `close`, `onEvent`
 - **`resource`** — `info`, `bytes`, `bytesMany`, `bytesAsObjectURL`
 
 `identity` is exported as a top-level object and through bare-name helpers:
@@ -266,3 +267,28 @@ if (window.napplet?.soulseek) {
 ```
 
 Queries are admitted as `collecting` and settle on later polls; `download` acknowledges admission, not completion. File sizes, received counts, and read offsets are canonical decimal text, never numbers. Handles are endpoint-scoped and never survive a reload. The runtime owns the account, peer networking, storage, content disclosure (`read` needs a separate grant), and saving; peer names and paths are untrusted text.
+
+### Rendezvous live sessions
+
+This non-normative guide follows the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163) at revision `9feb17a`. That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn. Import `rendezvous` from `@napplet/sdk` or `@napplet/sdk/rendezvous`; root exports include prefixed helpers such as `rendezvousHost` and `rendezvousSend`. The dedicated subpath also provides bare aliases such as `host` and `send`.
+
+The API exposes `info`, `host`, `update`, `list`, `join`, `invite`, `admit`, `send`, `sendBytes`, `close`, and `onEvent`. `onEvent` is a local listener for runtime-pushed `rendezvous.event` messages and sends nothing on the wire. Each request resolves with the proposal's flat success fields; an error result rejects with a `RendezvousError` carrying the proposal's `reason`, recognizable with `isRendezvousFailure(error)`, while the binding's own transport timeout rejects without a `reason`.
+
+```ts
+import { rendezvous, isRendezvousFailure } from '@napplet/sdk/rendezvous';
+
+if (window.napplet?.rendezvous) {
+  rendezvous.onEvent((event) => {
+    if (event.type === 'message') applyRemote(event.from, event.payload);
+  });
+  try {
+    const { session } = await rendezvous.host({ protocol: 'whiteboard/1', privacy: 'relayed' });
+    await rendezvous.send(session.id, { hello: true });
+  } catch (error) {
+    if (isRendezvousFailure(error)) console.warn(error.reason, error.message);
+    else throw error;
+  }
+}
+```
+
+The shell owns consent, signaling, discovery adverts, invites, NAT traversal, and peer connections; napplets never see keys, SDP, ICE candidates, or raw addresses. `"relayed"` privacy and `"account"` identity fail closed instead of downgrading. `send` resolves on local queueing, not delivery. Listing text and every peer payload are untrusted remote input.
