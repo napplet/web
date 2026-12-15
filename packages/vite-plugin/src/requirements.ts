@@ -39,6 +39,7 @@ const NAP_DOMAINS = [
   'catalog',
   'torrent',
   'soulseek',
+  'rendezvous',
 ] as const;
 
 const NAP_DOMAIN_SET = new Set<string>(NAP_DOMAINS);
