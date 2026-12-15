@@ -65,6 +65,8 @@ describe('@napplet/core exports', () => {
       expect(NAP_DOMAINS).toContain(torrent);
       const soulseek: NapDomain = 'soulseek';
       expect(NAP_DOMAINS).toContain(soulseek);
+      const rendezvous: NapDomain = 'rendezvous';
+      expect(NAP_DOMAINS).toContain(rendezvous);
     });
 
     it('NappletGlobal represents domain availability by property presence', () => {

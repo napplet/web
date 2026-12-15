@@ -228,6 +228,12 @@ export const NAP_IMPLEMENTATIONS: Readonly<Record<NapDomain, NapImplementationMe
     rationale: "Binding, validator, and real-iframe tests run against a reference shell without a Soulseek client; live search, peer transfer, and saving behavior are unproven.",
     evidence: ["packages/nap/src/soulseek/shim.test.ts", "packages/conformance/src/validators/soulseek.test.ts", "packages/conformance-cli/src/browser.test.ts"],
   },
+  rendezvous: {
+    proposal: { url: "https://github.com/napplet/naps/pull/163", status: "draft", checkedAt: "2026-12-16" },
+    maturity: "exploratory",
+    rationale: "Built against an unlabeled proposal that is not on the NAP track. Binding, validator, and reference-shell tests cover the napplet-facing wire only; no runtime implements the rendezvous/1 signaling profile here, so live cross-shell sessions are unproven.",
+    evidence: ["packages/nap/src/rendezvous/shim.test.ts", "packages/conformance/src/validators/rendezvous.test.ts"],
+  },
 
 };
 

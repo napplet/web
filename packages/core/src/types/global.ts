@@ -5,6 +5,7 @@ import type { GamepadApi } from './gamepad.js';
 import type { NavigationApi } from './navigation.js';
 import type { LlmApi } from './llm.js';
 import type { SoulseekApi } from './soulseek.js';
+import type { RendezvousApi } from './rendezvous.js';
 import type { ShellApi } from './shell.js';
 import type { RelayApi, IncApi, StorageApi, KeysApi } from './global/nostr-api.js';
 
@@ -66,6 +67,8 @@ export interface NappletGlobal {
   torrent?: TorrentApi;
   /** Optional runtime-mediated Soulseek discovery and downloads (NAP-SOULSEEK). */
   soulseek?: SoulseekApi;
+  /** Optional cross-shell live sessions and rendezvous (NAP-RENDEZVOUS proposal). */
+  rendezvous?: RendezvousApi;
   /** Optional shell-mediated controller input, scoped to this napplet’s focus. */
   gamepad?: GamepadApi;
   /** Optional shell environment; other domains work without it. */

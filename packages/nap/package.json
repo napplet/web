@@ -1,7 +1,7 @@
 {
   "name": "@napplet/nap",
   "version": "0.46.0",
-  "description": "The active napplet NAP domains (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, serial, fs, common, dm, shell, gamepad, llm, blossom, catalog, torrent, soulseek) as layered subpath exports",
+  "description": "The active napplet NAP domains (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, serial, fs, common, dm, shell, gamepad, llm, blossom, catalog, torrent, soulseek, rendezvous) as layered subpath exports",
   "type": "module",
   "exports": {
     "./boundary": {
@@ -279,6 +279,22 @@
     "./webrtc/sdk": {
       "types": "./dist/webrtc/sdk.d.ts",
       "import": "./dist/webrtc/sdk.js"
+    },
+    "./rendezvous": {
+      "types": "./dist/rendezvous/index.d.ts",
+      "import": "./dist/rendezvous/index.js"
+    },
+    "./rendezvous/types": {
+      "types": "./dist/rendezvous/types.d.ts",
+      "import": "./dist/rendezvous/types.js"
+    },
+    "./rendezvous/shim": {
+      "types": "./dist/rendezvous/shim.d.ts",
+      "import": "./dist/rendezvous/shim.js"
+    },
+    "./rendezvous/sdk": {
+      "types": "./dist/rendezvous/sdk.d.ts",
+      "import": "./dist/rendezvous/sdk.js"
     },
     "./link": {
       "types": "./dist/link/index.d.ts",
