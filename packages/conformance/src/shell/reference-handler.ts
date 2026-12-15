@@ -1,6 +1,7 @@
 import { createLlmHandlers } from './reference-llm.js';
 import { createTorrentHandlers } from './reference-torrents.js';
 import { createSoulseekHandlers } from './reference-soulseek.js';
+import { createRendezvousHandlers, rendezvousInvalidRequest } from './reference-rendezvous.js';
 import { NAP_DOMAINS, type CatalogSnapshot } from '@napplet/core';
 import { validateEnvelope, type EnvelopeVerdict } from '../validators/envelope.js';
 import {
@@ -41,6 +42,7 @@ export function createReferenceHandler(options: ReferenceHandlerOptions) {
   const llm = createLlmHandlers();
   const torrents = createTorrentHandlers();
   const soulseek = createSoulseekHandlers();
+  const rendezvous = createRendezvousHandlers();
   const handle = (endpoint: ReferenceEndpoint, envelope: unknown): unknown[] => {
     const type = getEnvelopeType(envelope);
     const verdict = validateEnvelope(envelope);
@@ -60,6 +62,7 @@ export function createReferenceHandler(options: ReferenceHandlerOptions) {
     if (!domains.includes(type.slice(0, type.indexOf('.')))) return [];
     if (!verdict.ok) {
       const env = envelope as Record<string, unknown>;
+      if (type.startsWith('rendezvous.')) return rendezvousInvalidRequest(type, env, verdict.errors[0]?.message ?? 'Malformed request');
       return type.startsWith('blossom.') ? blossomInvalidRequest(type, env) : llmInvalidRequest(type, env, verdict);
     }
     if (type === 'shell.ready') {
@@ -79,6 +82,7 @@ export function createReferenceHandler(options: ReferenceHandlerOptions) {
     if (type.startsWith('llm.')) return llm.handle(endpoint, env);
     if (type.startsWith('torrent.')) return torrents.handle(endpoint, env);
     if (type.startsWith('soulseek.')) return soulseek.handle(endpoint, env);
+    if (type.startsWith('rendezvous.')) return rendezvous.handle(endpoint, env);
     if (type === 'intent.invoke') return options.intents.handleInvoke(endpoint, env);
     if (type === 'intent.available') {
       return ok({ type: 'intent.available.result', id: env.id, availability: options.intents.availability(env.archetype) });
@@ -91,7 +95,7 @@ export function createReferenceHandler(options: ReferenceHandlerOptions) {
     const responder = RESPONDERS[type];
     return responder ? responder(env) : [];
   };
-  return Object.assign(handle, { reset() { llm.reset(); torrents.reset(); soulseek.reset(); } });
+  return Object.assign(handle, { reset() { llm.reset(); torrents.reset(); soulseek.reset(); rendezvous.reset(); } });
 }
 
 /** NAP-LLM request types; each has a `.result` terminal type. */

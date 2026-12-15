@@ -58,3 +58,17 @@ describe('NAP-SOULSEEK requirement inference', () => {
     expect(inferRequirementsFromSource("import type { SoulseekApi } from '@napplet/sdk/soulseek';", '/src/main.ts')).toEqual([]);
   });
 });
+
+describe('NAP-RENDEZVOUS requirement inference', () => {
+  it.each([
+    "import { rendezvous } from '@napplet/sdk/rendezvous';",
+    "import { rendezvousHost } from '@napplet/nap/rendezvous';",
+    "import { rendezvousHost } from '@napplet/nap/rendezvous/sdk';",
+    'window.napplet.rendezvous.host({ protocol: "whiteboard/1" });',
+  ])('infers rendezvous from %s', (source) => {
+    expect(inferRequirementsFromSource(source, '/src/main.ts')).toEqual(['rendezvous']);
+  });
+  it('does not infer availability from type-only imports', () => {
+    expect(inferRequirementsFromSource("import type { RendezvousApi } from '@napplet/sdk/rendezvous';", '/src/main.ts')).toEqual([]);
+  });
+});

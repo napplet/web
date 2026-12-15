@@ -39,6 +39,7 @@ For asset-heavy ports, inventory every image, font, media file, WASM side file, 
 | Keyboard-bound actions, app-local shortcuts, editor hotkeys, game controls | `keys` action registration (optional when other controls keep it usable) |
 | Notifications, badges | `notify` |
 | Device / native bridges | `ble`, `serial`, `webrtc`, `cvm`, `fs` only when the shipped domain fits |
+| Multiplayer / collaborative sessions with app-owned signaling or peer connections | `rendezvous` (provisional; the proposal is off-track), otherwise keep the feature out |
 | App header, logo, nav bar, footer, marketing sections, page router | **Delete.** The runtime frames the applet and shows its name; each focused napplet is one screen (`napplet-ui`) |
 | Fixed desktop layout / min-widths / centered max-width column | Compact, full-frame, tiered layout (`napplet-ui`) |
 

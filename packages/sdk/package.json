@@ -38,6 +38,10 @@
     "./soulseek": {
       "types": "./dist/soulseek.d.ts",
       "import": "./dist/soulseek.js"
+    },
+    "./rendezvous": {
+      "types": "./dist/rendezvous.d.ts",
+      "import": "./dist/rendezvous.js"
     }
   },
   "files": [

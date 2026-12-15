@@ -56,6 +56,7 @@ export interface NappletMessage {
  * | `navigation` | Committed-location reports and retained history |
  * | `ble`      | Runtime-mediated Bluetooth LE/GATT sessions       |
  * | `webrtc`   | Runtime-mediated WebRTC signaling and data sessions |
+ * | `rendezvous` | Cross-shell live session discovery, admission, and messaging |
  * | `link`     | Shell-mediated user-visible link opening           |
  * | `count`    | Runtime-mediated event counts                      |
  * | `lists`    | Runtime-mediated NIP-51 list mutations            |
@@ -72,7 +73,7 @@ export interface NappletMessage {
  * const isValid = NAP_DOMAINS.includes(domain); // true
  * ```
  */
-export type NapDomain = 'shell' | 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek';
+export type NapDomain = 'shell' | 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek' | 'rendezvous';
 
 /**
  * Runtime-accessible constant array of all NAP domain names.
@@ -83,4 +84,4 @@ export type NapDomain = 'shell' | 'relay' | 'identity' | 'storage' | 'inc' | 'th
  * const selected = NAP_DOMAINS.filter((domain) => domain !== 'ble');
  * ```
  */
-export const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek'] as const;
+export const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek', 'rendezvous'] as const;

@@ -9,7 +9,7 @@ Napplet implementation code is **SDK-first**: import typed wrappers from `@nappl
 
 ## Domains shipped by the current packages
 
-`shell`, `relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`.
+`shell`, `relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`, `rendezvous`.
 
 `ifc` is a deprecated INC alias. If a NAP is not in this list, do not implement against it even when a spec PR exists — flag the package/spec gap. `shell` is optional environment information only (see below); there is no `discoverServices()` or `hasService()`, and no domain waits on `shell.ready()`. A missing optional domain simply means "unavailable for this load".
 
@@ -36,6 +36,7 @@ Napplet implementation code is **SDK-first**: import typed wrappers from `@nappl
 | Notifications, badges, notification actions | `notify` |
 | ContextVM / MCP-style native bridge | `cvm` |
 | Bluetooth LE, serial ports, WebRTC signaling, virtual filesystem | `ble`, `serial`, `webrtc`, `fs` |
+| Live multi-user sessions with peers on other shells (off-track proposal) | `rendezvous` |
 | One explicit relay, relay diagnostics, protocols outside the outbox model | `relay` (escape hatch only) |
 
 ## Optional-domain availability
@@ -204,6 +205,7 @@ Stable action IDs (`feature.action`) let shells remember bindings. Do not hand-r
 | `ble`, `serial` | Bluetooth LE / serial access under shell policy |
 | `fs` | Virtual filesystem: selection, metadata, byte reads/writes, directories, change watching |
 | `webrtc` | Shell-mediated WebRTC signaling / session setup |
+| `rendezvous` | Cross-shell live sessions: host, discover, join, admit, and message peers (provisional; proposal is off-track) |
 
 Use the exact method names exported by the installed `@napplet/sdk` version (`node_modules/@napplet/sdk/dist/index.d.ts` is the source of truth for signatures); do not guess parameters from these examples.
 
@@ -312,3 +314,28 @@ if (window.napplet?.soulseek) {
 ```
 
 Queries are admitted as `collecting` and settle on later polls; `download` acknowledges admission, not completion. File sizes, received counts, and read offsets are canonical decimal text, never numbers. Handles are endpoint-scoped and never survive a reload. The runtime owns the account, peer networking, storage, content disclosure (`read` needs a separate grant), and saving; peer names and paths are untrusted text.
+
+### Rendezvous live sessions
+
+This non-normative guide follows the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163) at revision `9feb17a`. That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn. Import `rendezvous` from `@napplet/sdk` or `@napplet/sdk/rendezvous`; root exports include prefixed helpers such as `rendezvousHost` and `rendezvousSend`. The dedicated subpath also provides bare aliases such as `host` and `send`.
+
+The API exposes `info`, `host`, `update`, `list`, `join`, `invite`, `admit`, `send`, `sendBytes`, `close`, and `onEvent`. `onEvent` is a local listener for runtime-pushed `rendezvous.event` messages and sends nothing on the wire. Each request resolves with the proposal's flat success fields; an error result rejects with a `RendezvousError` carrying the proposal's `reason`, recognizable with `isRendezvousFailure(error)`, while the binding's own transport timeout rejects without a `reason`.
+
+```ts
+import { rendezvous, isRendezvousFailure } from '@napplet/sdk/rendezvous';
+
+if (window.napplet?.rendezvous) {
+  rendezvous.onEvent((event) => {
+    if (event.type === 'message') applyRemote(event.from, event.payload);
+  });
+  try {
+    const { session } = await rendezvous.host({ protocol: 'whiteboard/1', privacy: 'relayed' });
+    await rendezvous.send(session.id, { hello: true });
+  } catch (error) {
+    if (isRendezvousFailure(error)) console.warn(error.reason, error.message);
+    else throw error;
+  }
+}
+```
+
+The shell owns consent, signaling, discovery adverts, invites, NAT traversal, and peer connections; napplets never see keys, SDP, ICE candidates, or raw addresses. `"relayed"` privacy and `"account"` identity fail closed instead of downgrading. `send` resolves on local queueing, not delivery. Listing text and every peer payload are untrusted remote input.

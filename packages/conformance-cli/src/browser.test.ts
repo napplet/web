@@ -260,6 +260,47 @@ describe('real opaque-origin reference runtime', () => {
     expect(result.emitted.every((record) => record.verdict.ok)).toBe(true);
   });
 
+  // NAP-RENDEZVOUS proposal (napplet/naps#163 @ 9feb17a), not yet on the NAP track.
+  it('round-trips the RENDEZVOUS binding in a real opaque iframe', async () => {
+    const result = await boot(`<!doctype html><script>
+      (async () => {
+        const rendezvous = window.napplet.rendezvous;
+        if (!rendezvous) return;
+        const expectReason = (promise, reason) => promise.then(() => { throw new Error('expected ' + reason); }, (error) => {
+          if (error.reason !== reason) throw error;
+        });
+        const closed = [];
+        rendezvous.onEvent((event) => { if (event.type === 'closed') closed.push(event.sessionId); });
+        const info = await rendezvous.info();
+        if (info.maxPayloadBytes < 16384 || info.maxRoomLength < 64) throw new Error('Bad info');
+        const page = await rendezvous.list({ protocol: 'whiteboard/1' });
+        if (!Array.isArray(page.listings) || typeof page.complete !== 'boolean') throw new Error('Bad list');
+        const { session } = await rendezvous.host({ protocol: 'whiteboard/1', title: 'Board' });
+        if (session.role !== 'host' || session.channel !== 'default') throw new Error('Bad session');
+        await rendezvous.update(session.id, { status: 'full' });
+        await expectReason(rendezvous.invite(session.id, { pubkeys: ['a'.repeat(64)] }), 'unsupported');
+        await expectReason(rendezvous.admit(session.id, 'unknown', true), 'invalid request');
+        await expectReason(rendezvous.send(session.id, { hello: true }), 'no peers');
+        await expectReason(rendezvous.sendBytes(session.id, 'AAEC/w=='), 'no peers');
+        await expectReason(rendezvous.join({ protocol: 'jam/1', room: 'abc', privacy: 'relayed' }), 'privacy unsupported');
+        await expectReason(rendezvous.host({ protocol: '' }), 'invalid request');
+        await rendezvous.close(session.id, 'done');
+        await rendezvous.close(session.id);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        if (closed.length !== 1 || closed[0] !== session.id) throw new Error('Expected exactly one closed event');
+      })().catch(error => { setTimeout(() => { throw error; }); });
+    </script>`, { settleMs: 500 });
+    expect(result.installedGlobal).toBe(true);
+    expect(result.bootError).toBeNull();
+    expect(result.degraded?.bootError).toBeNull();
+    const operations = result.emitted.map((record) => (record.envelope as { type: string }).type);
+    for (const action of ['info', 'list', 'host', 'update', 'invite', 'admit', 'send', 'sendBytes', 'join', 'close']) {
+      expect(operations).toContain('rendezvous.' + action);
+    }
+    expect(result.emitted.filter((record) => !record.verdict.ok).map((record) => (record.envelope as { type: string }).type))
+      .toEqual(['rendezvous.host']);
+  });
+
   it('distinguishes a subject failure from successful namespace installation', async () => {
     const result = await boot('<!doctype html><script>throw new Error("subject failed");</script>');
     expect(result.installedGlobal).toBe(true);

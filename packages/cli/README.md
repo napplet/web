@@ -649,3 +649,7 @@ Use the bare `torrent` domain in required or optional deployment metadata. A tra
 ### Soulseek capabilities
 
 Use the bare `soulseek` domain in required or optional deployment metadata. A discovery-focused napplet can declare `R soulseek`; an optional integration uses `O soulseek` and checks runtime presence. Build and deployment support do not imply that the preview shell has a Soulseek account or backend. See the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Rendezvous capabilities
+
+Use the bare `rendezvous` domain in required or optional deployment metadata. A live-session napplet can declare `R rendezvous`; an optional integration uses `O rendezvous` and checks runtime presence. Build and deployment support do not imply that the preview shell has signaling relays, peers, or an account. See the [NAP-RENDEZVOUS proposal](https://github.com/napplet/naps/pull/163). That proposal is not on the NAP track yet, so this surface is provisional and may change or be withdrawn.

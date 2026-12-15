@@ -48,3 +48,5 @@ export type * from './types/catalog.js';
 export type * from './types/torrent.js';
 
 export type * from './types/soulseek.js';
+
+export type * from './types/rendezvous.js';

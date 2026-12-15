@@ -3,6 +3,7 @@ import { installBlossomShim, handleBlossomMessage } from '@napplet/nap/blossom/s
 import { installCatalogShim, handleCatalogMessage } from '@napplet/nap/catalog/shim';
 import { installTorrentShim, handleTorrentMessage } from '@napplet/nap/torrent/shim';
 import { installSoulseekShim, handleSoulseekMessage } from '@napplet/nap/soulseek/shim';
+import { installRendezvousShim, handleRendezvousMessage } from '@napplet/nap/rendezvous/shim';
 import { installGamepadShim, handleGamepadMessage } from '@napplet/nap/gamepad/shim';
 import { installNavigationShim, handleNavigationMessage } from '@napplet/nap/navigation/shim';
 import { handleShellMessage, installShellShim } from '@napplet/nap/shell/shim';
@@ -111,6 +112,7 @@ const DOMAIN_ROUTERS: ReadonlyArray<readonly [string, DomainHandler]> = [
   ['catalog.', handleCatalogMessage],
   ['torrent.', handleTorrentMessage],
   ['soulseek.', handleSoulseekMessage],
+  ['rendezvous.', handleRendezvousMessage],
   ['gamepad.', handleGamepadMessage],
   ['shell.', handleShellMessage],
   ['keys.', handleKeysMessage],
@@ -160,6 +162,7 @@ const DOMAIN_SHIM_INSTALLERS: Readonly<Record<NapDomain, () => void>> = {
   catalog: () => { installCatalogShim(); },
   torrent: () => { installTorrentShim(); },
   soulseek: () => { installSoulseekShim(); },
+  rendezvous: () => { installRendezvousShim(); },
   gamepad: () => { installGamepadShim(); },
   shell: () => { installShellShim(); },
   relay: () => undefined,
