@@ -287,3 +287,22 @@ export {
   soulseekSave,
   soulseekRelease,
 } from '@napplet/nap/soulseek';
+
+export {
+  DOMAIN as RENDEZVOUS_DOMAIN,
+  RENDEZVOUS_FAILURE_REASONS,
+  RendezvousError,
+  installRendezvousShim,
+  isRendezvousFailure,
+  rendezvousInfo,
+  rendezvousHost,
+  rendezvousUpdate,
+  rendezvousList,
+  rendezvousJoin,
+  rendezvousInvite,
+  rendezvousAdmit,
+  rendezvousSend,
+  rendezvousSendBytes,
+  rendezvousClose,
+  rendezvousOnEvent,
+} from '@napplet/nap/rendezvous';

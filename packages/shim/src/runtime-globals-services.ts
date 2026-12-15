@@ -2,6 +2,7 @@ import * as llmShim from '@napplet/nap/llm/shim';
 import * as blossom from '@napplet/nap/blossom/shim';
 import * as torrentShim from '@napplet/nap/torrent/shim';
 import * as soulseekShim from '@napplet/nap/soulseek/shim';
+import * as rendezvousShim from '@napplet/nap/rendezvous/shim';
 import type { NapDomain, NappletGlobal } from '@napplet/core';
 import { report as navigationReport, get as navigationGet } from '@napplet/nap/navigation/shim';
 import {
@@ -134,6 +135,21 @@ export function installServiceDomains(domains: ReadonlySet<NapDomain>, napplet: 
       read: soulseekShim.read,
       save: soulseekShim.save,
       release: soulseekShim.release,
+    };
+  }
+  if (domains.has('rendezvous')) {
+    napplet.rendezvous = {
+      info: rendezvousShim.info,
+      host: rendezvousShim.host,
+      update: rendezvousShim.update,
+      list: rendezvousShim.list,
+      join: rendezvousShim.join,
+      invite: rendezvousShim.invite,
+      admit: rendezvousShim.admit,
+      send: rendezvousShim.send,
+      sendBytes: rendezvousShim.sendBytes,
+      close: rendezvousShim.close,
+      onEvent: rendezvousShim.onEvent,
     };
   }
   if (domains.has('torrent')) {
