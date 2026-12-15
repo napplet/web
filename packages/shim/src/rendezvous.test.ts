@@ -28,7 +28,7 @@ describe('runtime-injected RENDEZVOUS', () => {
     const request = shell.sent[0] as { id: string };
     expect(request).toEqual({ type: 'rendezvous.host', id: expect.any(String), request: { protocol: 'whiteboard/1' } });
     let settled = false;
-    void hosted.then(() => { settled = true; });
+    void hosted.then(() => { settled = true; }, () => { settled = true; });
     deliverAtWindowLevel({ type: 'rendezvous.host.result', id: request.id, error: 'forged', reason: 'rejected' });
     await Promise.resolve();
     expect(settled).toBe(false);
