@@ -298,13 +298,13 @@ describe('validateEnvelope — media retirement', () => {
 });
 
 describe('ENVELOPE_SPECS invariants', () => {
-  it('has 352 discriminants split 169 outbound / 183 inbound', () => {
+  it('has 373 discriminants split 179 outbound / 194 inbound', () => {
     const all = knownEnvelopeTypes();
-    expect(all).toHaveLength(352);
+    expect(all).toHaveLength(373);
     const out = all.filter((t) => ENVELOPE_SPECS[t].dir === 'out');
     const inbound = all.filter((t) => ENVELOPE_SPECS[t].dir === 'in');
-    expect(out).toHaveLength(169);
-    expect(inbound).toHaveLength(183);
+    expect(out).toHaveLength(179);
+    expect(inbound).toHaveLength(194);
   });
 
   it('declares canonical inbound INC carrier fields', () => {
