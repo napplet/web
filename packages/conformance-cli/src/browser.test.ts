@@ -278,7 +278,7 @@ describe('real opaque-origin reference runtime', () => {
         const { session } = await rendezvous.host({ protocol: 'whiteboard/1', title: 'Board' });
         if (session.role !== 'host' || session.channel !== 'default') throw new Error('Bad session');
         await rendezvous.update(session.id, { status: 'full' });
-        await rendezvous.invite(session.id, { pubkeys: ['a'.repeat(64)] });
+        await expectReason(rendezvous.invite(session.id, { pubkeys: ['a'.repeat(64)] }), 'unsupported');
         await expectReason(rendezvous.admit(session.id, 'unknown', true), 'invalid request');
         await expectReason(rendezvous.send(session.id, { hello: true }), 'no peers');
         await expectReason(rendezvous.sendBytes(session.id, 'AAEC/w=='), 'no peers');

@@ -7,7 +7,7 @@ import type { ReferenceEndpoint } from './reference-responses.js';
  *
  * This fixture has no signaling relays, network, peers, signed-in account, or
  * IP-private transport. It models endpoint-scoped sessions, the flat
- * `error` + `reason` failure shape, host-only operations, no silent privacy or
+ * `error` + `reason` failure shape, host-only operations, `"unsupported"` invites, no silent privacy or
  * identity downgrade, `"no peers"` sends, and idempotent close with a single
  * terminal `closed` event. Passing it proves the napplet-facing wire shape, not
  * live cross-shell sessions or the `rendezvous/1` signaling profile.
@@ -32,6 +32,12 @@ export const REFERENCE_RENDEZVOUS_INFO = {
   maxRoomLength: 64,
   transports: [],
 } as const;
+
+/** The ten request types in the proposal's Wire Protocol table. */
+const RENDEZVOUS_REQUESTS = new Set([
+  'rendezvous.info', 'rendezvous.host', 'rendezvous.update', 'rendezvous.list', 'rendezvous.join',
+  'rendezvous.invite', 'rendezvous.admit', 'rendezvous.send', 'rendezvous.sendBytes', 'rendezvous.close',
+]);
 
 const HOST_ONLY = new Set(['rendezvous.update', 'rendezvous.invite', 'rendezvous.admit']);
 
@@ -102,14 +108,9 @@ function handleOwned(state: EndpointState, type: string, envelope: RecordValue):
       if (owned.closed) return failure(type, id, 'invalid request', 'Session is closed.');
       return [{ type: 'rendezvous.update.result', id, session: owned.session }];
     }
-    case 'rendezvous.invite': {
-      const request = envelope.request as RecordValue | undefined;
-      const pubkeys = request?.pubkeys as unknown[] | undefined;
-      // Without explicit recipients the shell would show a picker; this fixture has no UI.
-      return [pubkeys
-        ? { type: 'rendezvous.invite.result', id, status: 'sent', count: pubkeys.length }
-        : { type: 'rendezvous.invite.result', id, status: 'cancelled' }];
-    }
+    case 'rendezvous.invite':
+      // The fixture does not advertise the "invite" feature, so it refuses rather than fabricating delivery.
+      return failure(type, id, 'unsupported', 'The reference shell cannot deliver invites.');
     case 'rendezvous.admit':
       // No remote peer ever says hello here, so no admission request exists.
       return failure(type, id, 'invalid request', 'Unknown admission request.');
@@ -178,7 +179,7 @@ export function createRendezvousHandlers() {
  * @example rendezvousInvalidRequest('rendezvous.host', { id: 'r2' }, 'protocol must be 1..128 characters');
  */
 export function rendezvousInvalidRequest(type: string, envelope: RecordValue, message: string): unknown[] {
-  if (type.endsWith('.result') || type === 'rendezvous.event') return [];
+  if (!RENDEZVOUS_REQUESTS.has(type)) return [];
   if (typeof envelope.id !== 'string' || !envelope.id) return [];
   return failure(type, envelope.id, 'invalid request', message);
 }

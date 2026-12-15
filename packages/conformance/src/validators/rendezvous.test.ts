@@ -72,14 +72,14 @@ describe('NAP-RENDEZVOUS envelopes', () => {
     expect(join({ inviteId: 'i1' })).toBe(true);
     expect(join({ listingId: 'l1', inviteId: 'i1' })).toBe(false);
     expect(join({ room: 'abc' })).toBe(false);
-    expect(join({ protocol: 'x', room: 'not\tprintable' })).toBe(false);
+    expect(join({ protocol: 'x', room: '' })).toBe(false);
   });
 
   it('checks list, update, and invite bounds', () => {
     expect(validateEnvelope({ type: 'rendezvous.list', id: 'r', query: { protocol: 'x', limit: 51 } }).ok).toBe(false);
     expect(validateEnvelope({ type: 'rendezvous.update', id: 'r', sessionId: 's', patch: { status: 'gone' } }).ok).toBe(false);
     expect(validateEnvelope({ type: 'rendezvous.invite', id: 'r', sessionId: 's', request: { pubkeys: [] } }).ok).toBe(false);
-    expect(validateEnvelope({ type: 'rendezvous.invite', id: 'r', sessionId: 's', request: { pubkeys: ['A'.repeat(64)] } }).ok).toBe(false);
+    expect(validateEnvelope({ type: 'rendezvous.invite', id: 'r', sessionId: 's', request: { pubkeys: ['abc'] } }).ok).toBe(false);
     expect(validateEnvelope({ type: 'rendezvous.invite', id: 'r', sessionId: 's', request: { expiresInSeconds: 59 } }).ok).toBe(false);
     expect(validateEnvelope({ type: 'rendezvous.admit', id: 'r', sessionId: 's', requestId: 'q' }).ok).toBe(false);
   });
@@ -145,6 +145,14 @@ describe('NAP-RENDEZVOUS reference shell', () => {
       { type: 'rendezvous.event', event: { type: 'closed', sessionId } },
     ]);
     expect(shell.handle({ type: 'rendezvous.close', id: 'r7', sessionId })).toEqual([{ type: 'rendezvous.close.result', id: 'r7' }]);
+  });
+
+  it('refuses invites it cannot deliver and ignores undefined actions', () => {
+    const shell = createReferenceShell();
+    const [hosted] = shell.handle({ type: 'rendezvous.host', id: 'r1', request: { protocol: 'notes/1' } }) as Record<string, any>[];
+    expect(shell.handle({ type: 'rendezvous.invite', id: 'r2', sessionId: hosted.session.id }))
+      .toEqual([expect.objectContaining({ type: 'rendezvous.invite.result', id: 'r2', reason: 'unsupported' })]);
+    expect(shell.handle({ type: 'rendezvous.bogus', id: 'r3' })).toEqual([]);
   });
 
   it('reports the proposal minimums from info', () => {

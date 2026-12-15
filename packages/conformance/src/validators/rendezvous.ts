@@ -5,7 +5,8 @@ import type { EnvelopeError } from './envelope-types.js';
  * Proposal (not yet on the NAP track): https://github.com/napplet/naps/pull/163 @ 9feb17a
  * (§Schemas, §Semantics "Input Validation and Forward Compatibility", §Wire Protocol).
  *
- * Only constraints the proposal states statically are checked: enum values,
+ * Only constraints each schema row states for itself are checked (no bound is
+ * borrowed from a sibling row): enum values,
  * numeric ranges, required and conditionally required fields, canonical base64,
  * join-target exclusivity, and no explicit `null` on optional fields. Limits that
  * depend on the runtime's `info()` (`maxRoomLength`, `maxPayloadBytes`) are not
@@ -43,17 +44,17 @@ function integer(min: number, max: number): Check {
 }
 
 const boolean: Check = (value) => (typeof value === 'boolean' ? undefined : 'must be a boolean');
-const hex64: Check = (value) => (typeof value === 'string' && /^[0-9a-f]{64}$/.test(value) ? undefined : 'must be a 64-hex pubkey');
-/** Room identifiers are printable ASCII or hex; the upper bound is the runtime's `maxRoomLength`. */
-const room: Check = (value) => (typeof value === 'string' && /^[\x20-\x7e]+$/.test(value) ? undefined : 'must be nonempty printable ASCII');
+const hex64: Check = (value) => (typeof value === 'string' && /^[0-9a-fA-F]{64}$/.test(value) ? undefined : 'must be a 64-hex pubkey');
+/** `AccessPolicy.room` is printable ASCII or hex; the upper bound is the runtime's `maxRoomLength`. */
+const accessRoom: Check = (value) => (typeof value === 'string' && /^[\x20-\x7e]+$/.test(value) ? undefined : 'must be nonempty printable ASCII');
 /** Nostr addressable coordinate `"<kind>:<pubkey>:<d>"`. */
 const coordinate: Check = (value) =>
-  (typeof value === 'string' && /^\d+:[0-9a-f]{64}:/.test(value) ? undefined : 'must be a "<kind>:<pubkey>:<d>" coordinate');
+  (typeof value === 'string' && /^\d+:[0-9a-fA-F]{64}:/.test(value) ? undefined : 'must be a "<kind>:<pubkey>:<d>" coordinate');
 
 const scope = oneOf('all', 'internet', 'local');
 const identity = oneOf('ephemeral', 'account');
 const privacy = oneOf('direct', 'relayed');
-const protocol = text(1, 128);
+const hostProtocol = text(1, 128);
 const channel = text(1, 64);
 const passphrase = text(1, 256);
 
@@ -95,7 +96,7 @@ const signaling = record({
 const access = record(
   {
     kind: oneOf('unlisted', 'open', 'passphrase', 'network', 'invite'),
-    room,
+    room: accessRoom,
     passphrase,
     network: oneOf('follows', 'follows-of-follows', 'list'),
     listAddress: coordinate,
@@ -111,7 +112,7 @@ const access = record(
 
 const hostRequest = record(
   {
-    protocol,
+    protocol: hostProtocol,
     protocolAddress: coordinate,
     channel,
     scope,
@@ -135,14 +136,14 @@ const listingPatch = record({
   capacity: integer(2, 64),
 });
 
-const listQuery = record({ protocol, protocolAddress: coordinate, scope, limit: integer(1, 50) }, ['protocol']);
+const listQuery = record({ protocol: text(0), protocolAddress: coordinate, scope, limit: integer(1, 50) }, ['protocol']);
 
 const joinRequest = record(
   {
-    listingId: text(1),
-    inviteId: text(1),
-    protocol,
-    room,
+    listingId: text(0),
+    inviteId: text(0),
+    protocol: text(0),
+    room: text(1),
     channel,
     passphrase,
     identity,
@@ -168,7 +169,8 @@ const inviteRequest = record({
   expiresInSeconds: integer(60, 86400),
 });
 
-const id = text(1);
+// Identifiers are typed only as `text`; the proposal states no length.
+const id = text(0);
 
 /** Per-request parameters from the §Wire Protocol table; `true` marks a required field. */
 const PAYLOADS: Record<string, Record<string, [Check, boolean]>> = {
