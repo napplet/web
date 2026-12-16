@@ -21,6 +21,7 @@ import { paint } from "./terminal.ts";
 import { saveDeploySigner } from "./editable-config.ts";
 import { findNappletProjects, hasNappletConfig } from "./discover.ts";
 import { relativePath } from "./path.ts";
+import { fetchUserDeployTargets } from "./user-lists.ts";
 
 /**
  * Complete configuration, sign artifacts, and report deployment results.
@@ -194,6 +195,7 @@ export async function runDeploy(
       if (!signer) {
         throw new Error("Network deploy requires a signer from --sec, --prompt-sec, config, or CI");
       }
+      const userLists = await lookupUserLists(flags, config, signer.pubkey, blossomServers, jsonOutput);
       deploy = await executeNetworkDeploy(
         manifests,
         {
@@ -204,6 +206,7 @@ export async function runDeploy(
         {
           onProgress: jsonOutput ? undefined : createDeployProgressReporter({ servers: blossomServers }),
           application,
+          userLists,
         },
       );
     }
@@ -223,6 +226,25 @@ export async function runDeploy(
   }
 }
 
+function userListToggles(flags: ReturnType<typeof collectFlags>, config: { outbox?: boolean; mirror?: boolean }) {
+  return {
+    outbox: !flags.boolean.has("no-outbox") && config.outbox !== false,
+    mirror: !flags.boolean.has("no-mirror") && config.mirror !== false,
+  };
+}
+
+async function lookupUserLists(
+  flags: ReturnType<typeof collectFlags>,
+  config: { relays: string[]; outbox?: boolean; mirror?: boolean },
+  pubkey: string,
+  blossomServers: string[],
+  jsonOutput: boolean,
+) {
+  const toggles = userListToggles(flags, config);
+  if (!toggles.outbox && !toggles.mirror) return undefined;
+  if (!jsonOutput) console.error(paint("  Looking up the signer's NIP-65 relay and BUD-03 server lists...", "muted"));
+  return await fetchUserDeployTargets(pubkey, { relays: config.relays, blossomServers, ...toggles });
+}
 
 async function prepareDeploy(argv: string[]) {
   const flags = collectFlags(argv);
@@ -255,6 +277,9 @@ async function prepareDeploy(argv: string[]) {
     for (const item of plan.items) console.error(`  ${config.metadata?.title ?? item.dTag ?? item.candidate.name}  /  ${item.target}${item.dTag ? `:${item.dTag}` : ""}`);
     console.error(`  Relays: ${config.relays.join(", ") || "none (preview)"}`);
     console.error(`  Blossom: ${config.blossomServers.join(", ") || "artifact hints / preview"}`);
+    const toggles = userListToggles(flags, config);
+    const extras = [toggles.outbox && "NIP-65 outbox relays", toggles.mirror && "BUD-03 Blossom servers"].filter(Boolean);
+    console.error(`  Signer lists: ${extras.length ? extras.join(" + ") : "disabled"}`);
     const proxy = activeProxy();
     if (proxy) console.error(`  Proxy: ${proxy}`);
     console.error(paint(dryRun ? "  Dry run: no uploads or publications.\n" : "  Preparing signer and artifacts...\n", "muted"));

@@ -166,6 +166,8 @@ export function normalizeConfig(input: unknown): NappletConfig {
     named,
     metadata,
     zapstore: normalizeZapstoreConfig(value.zapstore),
+    outbox: optionalBoolean(value.outbox, "outbox"),
+    mirror: optionalBoolean(value.mirror, "mirror"),
     discover: value.discover
       ? {
         enabled: value.discover.enabled ?? true,
@@ -361,5 +363,11 @@ function stringArray(value: unknown, field: string): string[] {
   for (const entry of value) {
     if (typeof entry !== "string") throw new Error(`${field} must contain only strings`);
   }
+  return value;
+}
+
+function optionalBoolean(value: unknown, field: string): boolean | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "boolean") throw new Error(`${field} must be true or false`);
   return value;
 }

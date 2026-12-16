@@ -206,3 +206,17 @@ Deno.test("setSigningRemote records a configured bunker pubkey", () => {
     relays: ["wss://relay.example"],
   });
 });
+
+Deno.test("normalizeConfig keeps outbox and mirror toggles and rejects non-booleans", () => {
+  const normalized = normalizeConfig({ outbox: false, mirror: true });
+  assertEquals(normalized.outbox, false);
+  assertEquals(normalized.mirror, true);
+  assertEquals(normalizeConfig({}).outbox, undefined);
+  let message = "";
+  try {
+    normalizeConfig({ mirror: "no" });
+  } catch (error) {
+    message = (error as Error).message;
+  }
+  assertEquals(message, "mirror must be true or false");
+});
