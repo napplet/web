@@ -48,6 +48,8 @@ Any hit in authored or bundled napplet code is removed or explained as a tooling
 
 `dist/index.html` is one self-contained file: inline JS, folded assets, no external `<script src>` (opaque-origin `srcdoc` has nothing to fetch). `artifactMode: 'single-file'` produces it; verify by inspecting the file, not by trusting the config.
 
+Before publishing, commit and run `napplet build --check`. It builds the committed source with pinned tools, fails if two builds differ, prints the `index.html` sha256 and leaves that build in `dist/` for `napplet deploy`. Anyone with the same source can confirm it with `napplet build --expect <sha256>`.
+
 ### Check the event that will be published
 
 Run `napplet deploy --dry-run --json --format current` and inspect the final manifest template, not only the Vite config or runtime preview. Compare its `R` and `O` domains with the design and SDK usage, including optional theme, keyboard, persistence and social integrations. After signing, confirm the same declarations remain in the signed event. This is an authoring verification step following [NIP-5D, Manifest and Required and Optional Capabilities](https://github.com/nostr-protocol/nips/pull/2303); declarations do not grant runtime permissions.

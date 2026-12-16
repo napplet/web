@@ -8,6 +8,7 @@
 
 import type { ConfigMigrationOptions } from "./config-migration.ts";
 import { migrateCommandConfig, parseCommand, type ParsedArgs } from "./cli-args.ts";
+import { commandBuild } from "./build-command.ts";
 import { createDebugReport } from "./debug.ts";
 import { discoverNapplets, discoverProjectNapplets, findNappletProjects, hasNappletConfig } from "./discover.ts";
 import { collectFlags, first } from "./flags.ts";
@@ -140,6 +141,8 @@ async function route(parsed: ParsedArgs, options: CliMainOptions): Promise<numbe
         moduleUrl: import.meta.url,
         version: cliMetadata.version,
       });
+    case "build":
+      return await commandBuild(parsed.rest);
     case "init":
       return await commandInit(parsed.rest);
     case "guide":

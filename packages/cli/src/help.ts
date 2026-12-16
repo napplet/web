@@ -8,6 +8,7 @@ Create and develop
   create [directory]    Start from the napplet boilerplate
   init                  Complete missing project settings
   guide                 Read the developer workflow
+  build                 Build a reproducible artifact and print its hash
   discover              Find built napplets (JSON)
   paja                  Open the local development shell
 
@@ -83,6 +84,21 @@ Example: napplet create my-napplet -i`,
 
 Existing settings are preserved unless --force is supplied.
 Missing values are requested in an interactive terminal.`,
+  build: `Usage: napplet build [directory] [options]
+
+  --expect <sha256>      Exit 1 unless the artifact has this hash
+  --check                Build twice and fail if the two differ
+  --out <dir>            Build output directory (default: dist)
+  --json                 Output a machine-readable report
+
+Builds the committed source (or a clean copy without git) with a pinned Node,
+installs from pnpm-lock.yaml or package-lock.json, and hides your shell's
+VITE_* and other variables from the build. The same source gives the same
+index.html hash.
+
+Examples:
+  napplet build --check
+  napplet build --expect <sha256-from-the-publisher>`,
   deploy: `Usage: napplet deploy [options]
 
   --dry-run              Preview; do not upload or publish
