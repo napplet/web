@@ -1,5 +1,5 @@
 import type { Event as NostrToolsEvent } from "nostr-tools/core";
-import { collectDeployFilePayloads, uploadFilesToServers } from "./blossom-upload.ts";
+import { collectDeployFilePayloads, mirrorFilesToServers, uploadFilesToServers } from "./blossom-upload.ts";
 import type { ServerUploadResult, UploadResultProgress } from "./blossom-upload.ts";
 import { networkRelayPool } from "./network.ts";
 import type { NappletSigner } from "./signing.ts";
@@ -9,6 +9,7 @@ import type { ZapstorePublication } from "./zapstore.ts";
 export {
   collectDeployFilePayloads,
   createUploadAuthorization,
+  mirrorFilesToServers,
   uploadFilesToServers,
 } from "./blossom-upload.ts";
 export type { DeployFilePayload, ServerUploadResult } from "./blossom-upload.ts";
@@ -37,6 +38,19 @@ export interface NetworkDeployResult {
   published: RelayPublishResult[];
   uploadSummary: UploadSummary;
   additionalEventIds?: string[];
+  /** Best-effort copies on the signer's BUD-03 Blossom servers. */
+  mirrored?: ServerUploadResult[];
+  /** Best-effort publishes to the signer's NIP-65 write relays. */
+  outboxPublished?: RelayPublishResult[];
+  /** Notes about signer lists that could not be found or read. */
+  userListWarnings?: string[];
+}
+
+/** Extra best-effort targets from the signer's own NIP-65 and BUD-03 lists. */
+export interface UserListTargets {
+  outboxRelays: string[];
+  mirrorServers: string[];
+  warnings?: string[];
 }
 
 export type NetworkDeployProgress =
@@ -52,7 +66,12 @@ export type NetworkDeployProgress =
     results: RelayPublishResult[];
   }
   | { type: "publish:skipped"; summary: UploadSummary }
-  | { type: "publish:complete"; results: RelayPublishResult[] };
+  | { type: "publish:complete"; results: RelayPublishResult[] }
+  | { type: "mirror:start"; files: number; servers: string[]; totalUploads: number }
+  | { type: "mirror:result"; completedUploads: number; totalUploads: number; result: ServerUploadResult }
+  | { type: "mirror:complete"; results: ServerUploadResult[] }
+  | { type: "outbox:start"; events: number; relays: string[] }
+  | { type: "outbox:complete"; results: RelayPublishResult[] };
 
 export interface NetworkDeployOptions {
   application?: ZapstorePublication;
@@ -60,6 +79,8 @@ export interface NetworkDeployOptions {
   publish?: RelayPublisher;
   now?: () => number;
   onProgress?: (progress: NetworkDeployProgress) => void;
+  /** Signer list targets; mirroring and outbox publishing run only when given. */
+  userLists?: UserListTargets;
 }
 
 export type RelayPublisher = (
@@ -101,7 +122,13 @@ export function resolveDeployServers(
   });
 }
 
-function isServerOrigin(value: unknown): value is string {
+/**
+ * Check that a value is a bare HTTP(S) Blossom origin.
+ * @param value Candidate server URL.
+ * @returns True for an origin without credentials, path, query, or fragment.
+ * @example isServerOrigin("https://cdn.example") // true
+ */
+export function isServerOrigin(value: unknown): value is string {
   // Check syntax before URL parsing, which silently repairs slashes and strips controls.
   if (typeof value !== "string" || !/^https?:\/\/[^\s/\\?#@]+\/?$/i.test(value)) return false;
   try {
@@ -199,7 +226,60 @@ export async function executeNetworkDeploy(
     });
   }
   options.onProgress?.({ type: "publish:complete", results: published });
-  return { uploaded, published, uploadSummary, additionalEventIds };
+  // Repeat to the outbox only what the configured relays accepted, so a skipped
+  // Zapstore event (images unavailable) is not published there either.
+  const accepted = events.filter((event) => published.some((result) => result.eventId === event.id && result.success));
+  const extra = await deployToUserLists(files, servers, uploaded, accepted, signer, publish, options);
+  return { uploaded, published, uploadSummary, additionalEventIds, ...extra };
+}
+
+async function deployToUserLists(
+  files: Awaited<ReturnType<typeof collectDeployFilePayloads>>,
+  servers: readonly string[],
+  uploaded: readonly ServerUploadResult[],
+  events: readonly SignedNostrEvent[],
+  signer: NappletSigner,
+  publish: RelayPublisher,
+  options: NetworkDeployOptions,
+): Promise<Pick<NetworkDeployResult, "mirrored" | "outboxPublished" | "userListWarnings">> {
+  const lists = options.userLists;
+  if (!lists) return {};
+  const mirrorServers = lists.mirrorServers.filter((server) => !servers.includes(server));
+  const outboxRelays = lists.outboxRelays;
+  let mirrored: ServerUploadResult[] = [];
+  if (mirrorServers.length) {
+    // BUD-04 source: the first configured server that confirmed holding the blob.
+    const sources = new Map<string, string>();
+    for (const result of uploaded) {
+      if (result.success && !sources.has(result.sha256)) sources.set(result.sha256, result.server);
+    }
+    options.onProgress?.({
+      type: "mirror:start",
+      files: files.length,
+      servers: mirrorServers,
+      totalUploads: files.length * mirrorServers.length,
+    });
+    mirrored = await mirrorFilesToServers(files, mirrorServers, (sha256) => sources.get(sha256), signer, {
+      fetch: options.fetch,
+      now: options.now,
+      onProgress: (progress) => options.onProgress?.({ ...progress, type: "mirror:result" }),
+    });
+    options.onProgress?.({ type: "mirror:complete", results: mirrored });
+  }
+  const outboxPublished: RelayPublishResult[] = [];
+  if (outboxRelays.length && events.length) {
+    options.onProgress?.({ type: "outbox:start", events: events.length, relays: outboxRelays });
+    for (const event of events) {
+      try {
+        outboxPublished.push(...await publish(outboxRelays, event));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        outboxPublished.push(...outboxRelays.map((relay) => ({ relay, eventId: event.id, success: false, error: message })));
+      }
+    }
+    options.onProgress?.({ type: "outbox:complete", results: outboxPublished });
+  }
+  return { mirrored, outboxPublished, userListWarnings: [...(lists.warnings ?? [])] };
 }
 
 function summarizeUploads(

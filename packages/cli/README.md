@@ -138,7 +138,7 @@ napplet create <directory> [--template <path-or-url>] [--force]
 napplet init [--force] [--root] [--source-dir <dir>] [--name <dtag>] [--title <title>] [--description <text>] [--archetype <napplet:archetype/intent>] [--topic <word>] [--relay <url>] [--server <url>] [--proxy <url>]
 napplet discover [--config <file>] [--all]
 napplet debug [--format current] [--config <file>] [--all] [--root] [--name <dtag>] [--snapshot] [--sec <secret>]
-napplet deploy [--format current] [--config <file>] [--all] [--root] [--name <dtag>] [--snapshot] [--sec <secret>] [--prompt-sec] [--zapstore | --no-zapstore] [--no-screenshot] [--screenshot [<preview-url>]] [--proxy <url>] [--dry-run] [--json]
+napplet deploy [--format current] [--config <file>] [--all] [--root] [--name <dtag>] [--snapshot] [--sec <secret>] [--prompt-sec] [--zapstore | --no-zapstore] [--no-screenshot] [--screenshot [<preview-url>]] [--no-outbox] [--no-mirror] [--proxy <url>] [--dry-run] [--json]
 napplet keys store --name <ref> [--sec <secret> | --prompt-sec]
 napplet keys connect --name <ref> [--relay <url> ...] [--proxy <url>] [--config <file>]
 napplet keys use --name <ref> [--config <file>]
@@ -233,6 +233,8 @@ Signing can come from:
 - a configured bunker pubkey/npub whose `nbunksec` session exists in native key storage
 - an interactive signer choice when no signer is configured and `deploy` is running in a terminal
 - `NAPPLET_CI_SIGNING_KEY` or `NAPPLET_CI_KEY_REFERENCE` when `.napplet` uses CI signing mode
+
+By default a real deploy also looks up the signer's [NIP-65](https://nips.nostr.com/65) relay list (kind `10002`) and [BUD-03](https://github.com/hzrd149/blossom/blob/master/buds/03.md) Blossom server list (kind `10063`) on the configured relays plus `wss://purplepag.es`, `wss://user.kindpag.es` and `wss://indexer.coracle.social`. After the configured upload and publish succeed, every event the configured relays accepted (manifests and any Zapstore application event) is also published to the signer's write relays, and every blob is copied to the signer's Blossom servers. Copies use [BUD-04](https://github.com/hzrd149/blossom/blob/master/buds/04.md) `PUT /mirror` from a configured server that already holds the blob, and fall back to a normal upload of the local bytes when a server cannot mirror. Targets already in the config are skipped. These extra targets are best-effort: missing lists, failed mirrors and rejected outbox publishes appear as warnings in the report and never change the exit code. Turn either off per run with `--no-outbox` / `--no-mirror`, or in `.napplet/config.yaml` with `outbox: false` / `mirror: false`. Dry runs do no lookup.
 
 The human deploy report includes each signed manifest event's short event id plus a copyable `nevent` pointer. Addressable root and named manifests also include copyable `naddr` pointers using the configured relay hints.
 

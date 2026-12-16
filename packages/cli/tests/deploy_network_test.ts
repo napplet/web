@@ -671,3 +671,143 @@ Deno.test("publishEventWithSimplePool reports a relay it cannot reach as a faile
   assertEquals(result.success, false);
   assert(result.error?.startsWith("connection failure"), result.error);
 });
+
+Deno.test("executeNetworkDeploy mirrors blobs to signer servers via BUD-04 and publishes to the outbox", async () => {
+  await withTempDir(async (dir) => {
+    await Deno.writeTextFile(`${dir}/index.html`, "index");
+    const manifests = await manifestsFor(dir);
+    const calls: FetchCall[] = [];
+    const mirrorBodies: unknown[] = [];
+    const baseFetch = createFakeFetch(calls);
+    const fetcher = ((input, init) => {
+      if (String(input).endsWith("/mirror")) mirrorBodies.push(JSON.parse(String(init?.body)));
+      return baseFetch(input, init);
+    }) as typeof fetch;
+    const published: { relays: string[]; eventId: string }[] = [];
+    const progress: NetworkDeployProgress[] = [];
+
+    const result = await executeNetworkDeploy(
+      manifests,
+      { relays: ["wss://relay.example"], blossomServers: ["https://blob.example"] },
+      signer,
+      {
+        fetch: fetcher,
+        publish: (relays, event) => {
+          published.push({ relays, eventId: event.id });
+          return Promise.resolve(relays.map((relay) => ({ relay, eventId: event.id, success: true })));
+        },
+        now: () => 123,
+        onProgress: (event) => progress.push(event),
+        userLists: { outboxRelays: ["wss://outbox.example"], mirrorServers: ["https://mine.example"], warnings: ["note"] },
+      },
+    );
+
+    assertEquals(calls.filter((call) => call.url.startsWith("https://mine.example")).map((call) => `${call.method} ${call.url}`), [
+      `HEAD https://mine.example/${sha256}`,
+      "PUT https://mine.example/mirror",
+    ]);
+    assertEquals(mirrorBodies, [{ url: `https://blob.example/${sha256}` }]);
+    assertEquals(result.mirrored?.map((item) => [item.server, item.success, item.mode]), [["https://mine.example", true, "mirror"]]);
+    assertEquals(published.filter((item) => item.relays[0] === "wss://outbox.example").length, 2);
+    assertEquals(result.outboxPublished?.length, 2);
+    assertEquals(result.userListWarnings, ["note"]);
+    assertEquals(progress.slice(-5).map((event) => event.type), [
+      "mirror:start",
+      "mirror:result",
+      "mirror:complete",
+      "outbox:start",
+      "outbox:complete",
+    ]);
+  });
+});
+
+Deno.test("executeNetworkDeploy falls back to upload when a signer server rejects /mirror", async () => {
+  await withTempDir(async (dir) => {
+    await Deno.writeTextFile(`${dir}/index.html`, "index");
+    const manifests = await manifestsFor(dir);
+    const calls: FetchCall[] = [];
+    const descriptor = () =>
+      new Response(JSON.stringify({ sha256 }), { status: 201, headers: { "content-type": "application/json" } });
+    const { publish } = fakePublish();
+
+    const result = await executeNetworkDeploy(
+      manifests,
+      { relays: ["wss://relay.example"], blossomServers: ["https://blob.example"] },
+      signer,
+      {
+        fetch: createFakeFetch(calls, {
+          putResponse: (url) => url.endsWith("/mirror") ? new Response("no", { status: 404 }) : descriptor(),
+        }),
+        publish,
+        now: () => 123,
+        userLists: { outboxRelays: [], mirrorServers: ["https://mine.example"] },
+      },
+    );
+
+    assertEquals(calls.filter((call) => call.url.startsWith("https://mine.example")).map((call) => `${call.method} ${call.url}`), [
+      `HEAD https://mine.example/${sha256}`,
+      "PUT https://mine.example/mirror",
+      `HEAD https://mine.example/${sha256}`,
+      "PUT https://mine.example/upload",
+    ]);
+    assertEquals(result.mirrored?.map((item) => [item.success, item.mode]), [[true, "upload"]]);
+    assertEquals(result.outboxPublished, []);
+  });
+});
+
+Deno.test("executeNetworkDeploy keeps success when signer mirrors and outbox relays fail", async () => {
+  await withTempDir(async (dir) => {
+    await Deno.writeTextFile(`${dir}/index.html`, "index");
+    const manifests = await manifestsFor(dir);
+    const calls: FetchCall[] = [];
+    const descriptor = () =>
+      new Response(JSON.stringify({ sha256 }), { status: 201, headers: { "content-type": "application/json" } });
+
+    const result = await executeNetworkDeploy(
+      manifests,
+      { relays: ["wss://relay.example"], blossomServers: ["https://blob.example"] },
+      signer,
+      {
+        fetch: createFakeFetch(calls, {
+          putResponse: (url) => url.startsWith("https://mine.example") ? new Response("down", { status: 500 }) : descriptor(),
+        }),
+        publish: (relays, event) =>
+          relays[0] === "wss://outbox.example"
+            ? Promise.reject(new Error("offline"))
+            : Promise.resolve(relays.map((relay) => ({ relay, eventId: event.id, success: true }))),
+        now: () => 123,
+        userLists: { outboxRelays: ["wss://outbox.example"], mirrorServers: ["https://mine.example"] },
+      },
+    );
+
+    assertEquals(result.mirrored?.[0].success, false);
+    assert(result.mirrored?.[0].error?.includes("mirror attempt"));
+    assertEquals(result.outboxPublished?.every((item) => !item.success && item.error === "offline"), true);
+    assertEquals(networkDeploySucceeded(result, manifests), true);
+  });
+});
+
+Deno.test("executeNetworkDeploy does not mirror or use the outbox when no configured server is complete", async () => {
+  await withTempDir(async (dir) => {
+    await Deno.writeTextFile(`${dir}/index.html`, "index");
+    const manifests = await manifestsFor(dir);
+    const calls: FetchCall[] = [];
+    const { publish, events } = fakePublish();
+
+    const result = await executeNetworkDeploy(
+      manifests,
+      { relays: ["wss://relay.example"], blossomServers: ["https://blob.example"] },
+      signer,
+      {
+        fetch: createFakeFetch(calls, { putResponse: () => new Response("down", { status: 500 }) }),
+        publish,
+        now: () => 123,
+        userLists: { outboxRelays: ["wss://outbox.example"], mirrorServers: ["https://mine.example"] },
+      },
+    );
+
+    assertEquals(calls.some((call) => call.url.startsWith("https://mine.example")), false);
+    assertEquals(events.length, 0);
+    assertEquals(result.mirrored, undefined);
+  });
+});

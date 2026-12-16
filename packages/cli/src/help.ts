@@ -106,6 +106,8 @@ Missing values are requested in an interactive terminal.`,
   --no-zapstore          Skip application metadata and automatic capture
   --screenshot [url]     Capture from a URL instead of the selected build
   --no-screenshot        Skip automatic screenshot capture
+  --no-outbox            Skip publishing to the signer's NIP-65 write relays
+  --no-mirror            Skip mirroring blobs to the signer's BUD-03 servers
 
 Capture controls: --screenshot-selector, --screenshot-ready-selector,
   --screenshot-width, --screenshot-height, --screenshot-delay.

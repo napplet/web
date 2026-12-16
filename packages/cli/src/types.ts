@@ -54,6 +54,10 @@ export interface NappletConfig {
   named?: string[];
   metadata?: NappletDeployMetadata;
   zapstore?: ZapstoreConfig;
+  /** Also publish events to the signer's NIP-65 write relays (default true). */
+  outbox?: boolean;
+  /** Also mirror blobs to the signer's BUD-03 Blossom servers (default true). */
+  mirror?: boolean;
   discover?: {
     enabled: boolean;
     roots: string[];

@@ -80,6 +80,26 @@ export function createLiveDeployReporter(options: {
       case "publish:skipped":
         draw([paint("  Publish skipped: no complete Blossom mirror. Fix failed uploads and retry.", "error"), ""], true);
         break;
+      case "mirror:start":
+        draw([paint("  MIRROR  /  Signer Blossom servers (BUD-03)", "heading"), `  ${renderProgressBar(0, event.totalUploads)}  0/${event.totalUploads}`]);
+        break;
+      case "mirror:result":
+        draw([paint("  MIRROR  /  Signer Blossom servers (BUD-03)", "heading"),
+          `  ${paint(renderProgressBar(event.completedUploads, event.totalUploads), "accent")}  ${event.completedUploads}/${event.totalUploads}  ${elapsed()}`]);
+        break;
+      case "mirror:complete": {
+        const ready = event.results.filter((result) => result.success).length;
+        draw([paint(`  Mirrored: ${ready}/${event.results.length} blobs on signer servers · ${elapsed()}`, ready === event.results.length ? "success" : "warning"), ""], true);
+        break;
+      }
+      case "outbox:start":
+        draw([paint(`  OUTBOX  /  Publishing ${event.events} event(s) to ${event.relays.length} signer relay(s)`, "heading")]);
+        break;
+      case "outbox:complete": {
+        const accepted = event.results.filter((result) => result.success).length;
+        draw([paint(`  Outbox: ${accepted}/${event.results.length} relay acknowledgements · ${elapsed()}`, accepted === event.results.length ? "success" : "warning"), ""], true);
+        break;
+      }
     }
   };
 }
@@ -158,6 +178,27 @@ export function createDeployProgressReporter(
         );
         break;
       }
+      case "mirror:start":
+        writeLine(`Mirroring ${progress.files} file(s) to ${progress.servers.length} signer Blossom server(s)...`);
+        break;
+      case "mirror:result": {
+        const result = progress.result;
+        const status = result.success ? result.skipped ? "already present" : result.mode === "mirror" ? "mirrored" : "uploaded" : "failed";
+        writeLine(
+          `${progressBar(progress.completedUploads, progress.totalUploads)} mirror ` +
+            `${progress.completedUploads}/${progress.totalUploads} ${status}: ${result.server}${result.file}`,
+        );
+        break;
+      }
+      case "mirror:complete":
+        writeLine(`Mirroring complete: ${progress.results.filter((result) => result.success).length}/${progress.results.length} ready.`);
+        break;
+      case "outbox:start":
+        writeLine(`Publishing ${progress.events} event(s) to ${progress.relays.length} signer outbox relay(s)...`);
+        break;
+      case "outbox:complete":
+        writeLine(`Outbox publish complete: ${progress.results.filter((result) => result.success).length}/${progress.results.length} accepted.`);
+        break;
     }
   };
 }

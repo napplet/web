@@ -138,6 +138,7 @@ export function renderDeployReport(report: DeployReport): string {
     }
     if (report.deploy.published.length === 0) lines.push("- no relay publishes completed");
     lines.push("");
+    pushSignerListSections(lines, report.deploy);
   }
 
   pushSection(lines, "Result");
@@ -308,7 +309,43 @@ function summarizeDeployOutcome(
       );
     }
   }
+  if (succeeded) {
+    const mirrored = deploy.mirrored ?? [];
+    const incompleteSignerMirrors = unique(mirrored.filter((result) => !result.success).map((result) => result.server)).length;
+    if (incompleteSignerMirrors > 0) {
+      warnings.push(formatCount(incompleteSignerMirrors, "incomplete signer Blossom mirror"));
+    }
+    const failedOutbox = (deploy.outboxPublished ?? []).filter((publish) => !publish.success).length;
+    if (failedOutbox > 0) warnings.push(formatCount(failedOutbox, "failed outbox publish", "failed outbox publishes"));
+    warnings.push(...(deploy.userListWarnings ?? []));
+  }
   return { succeeded, failures, warnings };
+}
+
+function pushSignerListSections(lines: string[], deploy: NetworkDeployResult): void {
+  const mirrored = deploy.mirrored ?? [];
+  if (mirrored.length) {
+    pushSection(lines, "Signer Blossom Mirrors (BUD-03)");
+    for (const server of unique(mirrored.map((result) => result.server))) {
+      lines.push(`- ${server}`);
+      for (const result of mirrored.filter((item) => item.server === server)) {
+        const status = !result.success ? "fail" : result.skipped ? "skip" : result.mode === "mirror" ? "mirror" : "ok";
+        lines.push(`  [${status}] ${result.file}`);
+        if (result.error) pushField(lines, "    Error", result.error);
+      }
+    }
+    lines.push("");
+  }
+  const outbox = deploy.outboxPublished ?? [];
+  if (outbox.length) {
+    pushSection(lines, "Signer Outbox (NIP-65)");
+    pushField(lines, "Accepted", `${summarizePublishes(outbox).success}/${outbox.length}`);
+    for (const publish of outbox) {
+      lines.push(`- [${publish.success ? "ok" : "fail"}] ${publish.relay} ${short(publish.eventId, 12)}`);
+      if (publish.error) pushField(lines, "  Error", publish.error);
+    }
+    lines.push("");
+  }
 }
 
 function formatCount(count: number, singular: string, plural = `${singular}s`): string {

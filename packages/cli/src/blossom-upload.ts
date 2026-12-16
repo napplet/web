@@ -25,6 +25,8 @@ export interface ServerUploadResult {
   success: boolean;
   skipped: boolean;
   error?: string;
+  /** How a blob reached a mirror server: BUD-04 `/mirror` or a BUD-02 `/upload` fallback. */
+  mode?: "mirror" | "upload";
 }
 
 export type UploadResultProgress = {
@@ -81,21 +83,7 @@ export async function uploadFilesToServers(
     // Blossom servers reject either scoped tokens or base64url auth, so retries
     // below fall back only after an auth-shaped failure or a gateway status that
     // can hide one.
-    const authAttempts: UploadAuthorizationAttempt[] = [
-      {
-        create: once(() =>
-          createUploadAuthorization(signer, blobSha256s, options.now, serverHost(server))
-        ),
-      },
-      {
-        create: once(() => createUploadAuthorization(signer, blobSha256s, options.now)),
-      },
-      {
-        create: once(() =>
-          createUploadAuthorization(signer, blobSha256s, options.now, undefined, "base64")
-        ),
-      },
-    ];
+    const authAttempts = serverAuthAttempts(signer, blobSha256s, server, options.now);
     let preferredAuthAttempt = 0;
     for (const file of files) {
       const upload = await uploadFileToServer(
@@ -113,6 +101,71 @@ export async function uploadFilesToServers(
         completedUploads: results.length,
         totalUploads,
         result,
+      });
+    }
+  }
+  return results;
+}
+
+/**
+ * Copy blobs to additional Blossom servers, preferring BUD-04 `PUT /mirror` from a
+ * server that already holds each blob and falling back to a BUD-02 upload of the
+ * local bytes when the server cannot or will not mirror.
+ * @param files Deploy file payloads, with bytes for the upload fallback.
+ * @param servers Mirror destinations, such as the signer's BUD-03 server list.
+ * @param sourceFor Returns a server origin holding the blob, or undefined to upload directly.
+ * @param signer Signer for BUD-11 authorization events.
+ * @param options Fetch, clock, and progress seams.
+ * @returns One result per file per server.
+ * @example await mirrorFilesToServers(files, ["https://mine.example"], () => "https://cdn.example", signer)
+ */
+export async function mirrorFilesToServers(
+  files: readonly DeployFilePayload[],
+  servers: readonly string[],
+  sourceFor: (sha256: string) => string | undefined,
+  signer: NappletSigner,
+  options: UploadFilesToServersOptions = {},
+): Promise<ServerUploadResult[]> {
+  const fetcher = options.fetch ?? networkFetch;
+  const blobSha256s = [...new Set(files.map((file) => file.sha256))];
+  const results: ServerUploadResult[] = [];
+  const totalUploads = files.length * servers.length;
+  for (const server of servers) {
+    const authAttempts = serverAuthAttempts(signer, blobSha256s, server, options.now);
+    let preferredAuthAttempt = 0;
+    for (const file of files) {
+      const source = sourceFor(file.sha256);
+      let upload: UploadFileAttemptResult | undefined;
+      if (source) {
+        upload = await mirrorFileToServer(file, server, source, authAttempts, fetcher, preferredAuthAttempt);
+      }
+      // A mirror failure is never final: the local bytes are still available, so
+      // retry as a direct upload (which also repeats the HEAD skip check).
+      if (!upload?.result.success) {
+        // Mirrors are best-effort, so a network error must not abort the deploy.
+        const direct = await uploadFileToServer(file, server, authAttempts, fetcher, preferredAuthAttempt)
+          .catch((error): UploadFileAttemptResult => ({
+            result: failure(server, file, error instanceof Error ? error.message : String(error)),
+          }));
+        const mirrorError = upload?.result.error;
+        upload = {
+          ...direct,
+          result: {
+            ...direct.result,
+            mode: "upload",
+            ...(direct.result.success || !mirrorError
+              ? {}
+              : { error: `${direct.result.error}; mirror attempt: ${mirrorError}` }),
+          },
+        };
+      }
+      if (upload.authAttemptIndex !== undefined) preferredAuthAttempt = upload.authAttemptIndex;
+      results.push(upload.result);
+      options.onProgress?.({
+        type: "upload:result",
+        completedUploads: results.length,
+        totalUploads,
+        result: upload.result,
       });
     }
   }
@@ -141,6 +194,19 @@ export async function createUploadAuthorization(
     content: "Upload blobs via napplet",
   });
   return `Nostr ${encodeAuthEvent(signed, encoding)}`;
+}
+
+function serverAuthAttempts(
+  signer: NappletSigner,
+  blobSha256s: readonly string[],
+  server: string,
+  now?: () => number,
+): UploadAuthorizationAttempt[] {
+  return [
+    { create: once(() => createUploadAuthorization(signer, blobSha256s, now, serverHost(server))) },
+    { create: once(() => createUploadAuthorization(signer, blobSha256s, now)) },
+    { create: once(() => createUploadAuthorization(signer, blobSha256s, now, undefined, "base64")) },
+  ];
 }
 
 interface UploadAuthorizationAttempt {
@@ -195,6 +261,66 @@ async function uploadFileToServer(
     if (!shouldTryNextAuthAttempt(result)) return { result };
   }
   return { result: lastFailure ?? failure(server, file, `PUT ${uploadUrl} did not run`) };
+}
+
+async function mirrorFileToServer(
+  file: DeployFilePayload,
+  server: string,
+  source: string,
+  authAttempts: readonly UploadAuthorizationAttempt[],
+  fetcher: typeof fetch,
+  preferredAuthAttempt: number,
+): Promise<UploadFileAttemptResult> {
+  const base = server.endsWith("/") ? server : `${server}/`;
+  const blobUrl = `${base}${file.sha256}`;
+  const mirrorUrl = `${base}mirror`;
+  const sourceUrl = `${source.endsWith("/") ? source : `${source}/`}${file.sha256}`;
+  try {
+    const preflight = await fetcher(blobUrl, { method: "HEAD" });
+    if (preflight.ok) {
+      return { result: { server, file: file.path, sha256: file.sha256, success: true, skipped: true, mode: "mirror" } };
+    }
+  } catch {
+    // Fall through to the mirror request.
+  }
+  let lastFailure: ServerUploadResult | undefined;
+  for (const { authAttempt, index } of orderedAuthAttempts(authAttempts, preferredAuthAttempt)) {
+    let result: ServerUploadResult;
+    try {
+      result = await putMirrorRequest(file, server, mirrorUrl, sourceUrl, await authAttempt.create(), fetcher);
+    } catch (error) {
+      result = failure(server, file, `PUT ${mirrorUrl} failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (result.success) return { result, authAttemptIndex: index };
+    lastFailure = result;
+    if (!shouldTryNextAuthAttempt(result)) break;
+  }
+  return { result: lastFailure ?? failure(server, file, `PUT ${mirrorUrl} did not run`) };
+}
+
+async function putMirrorRequest(
+  file: DeployFilePayload,
+  server: string,
+  mirrorUrl: string,
+  sourceUrl: string,
+  authHeader: string,
+  fetcher: typeof fetch,
+): Promise<ServerUploadResult> {
+  // BUD-04: the server downloads `url` itself, so the CLI does not resend the bytes.
+  const response = await fetcher(mirrorUrl, {
+    method: "PUT",
+    headers: { Authorization: authHeader, "Content-Type": "application/json" },
+    body: JSON.stringify({ url: sourceUrl }),
+  });
+  if (!response.ok) {
+    const reason = response.headers.get("x-reason");
+    const body = await response.text().catch(() => "");
+    const details = [reason, body].filter(Boolean).join(": ");
+    return failure(server, file, `PUT ${mirrorUrl} returned HTTP ${response.status}${details ? `: ${details}` : ""}`);
+  }
+  const descriptorError = await verifyBlobDescriptor(response, file.sha256);
+  if (descriptorError) return failure(server, file, `PUT ${mirrorUrl} ${descriptorError}`);
+  return { server, file: file.path, sha256: file.sha256, success: true, skipped: false, mode: "mirror" };
 }
 
 async function putFileToServer(
