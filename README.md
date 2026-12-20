@@ -2,7 +2,7 @@
 
 # napplet
 
-TypeScript SDK and tooling for NIP-5D napplets: sandboxed Nostr web apps that delegate signing, storage, and relay access to a host shell.
+TypeScript SDK and tooling for Nostr web applets, plus CLI support for building and checking portable WASM napplets.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/napplet/web/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/napplet/web/actions/workflows/ci.yml)
 [![Conformance](https://img.shields.io/github/actions/workflow/status/napplet/web/conformance.yml?branch=main&style=for-the-badge&label=conformance)](https://github.com/napplet/web/actions/workflows/conformance.yml)
@@ -20,9 +20,13 @@ TypeScript SDK and tooling for NIP-5D napplets: sandboxed Nostr web apps that de
 
 ## What is this?
 
-A **napplet** is a small, single-purpose web app that runs inside a sandboxed iframe hosted by a **shell**. The napplet never touches `localStorage`, relay connections, or signing keys directly. The runtime hands the shell a `MessagePort` in a single `napplet.hello`, and every request after that is a JSON envelope (`{ type, ...payload }`) proxied through a NAP capability domain.
+A **napplet** is a small, single-purpose app that requests capabilities from a **shell**.
+
+In the web projection, the app runs inside a sandboxed iframe. The napplet never touches `localStorage`, relay connections or signing keys directly. The web runtime hands the shell a `MessagePort` in a single `napplet.hello`, and every request after that is a JSON envelope (`{ type, ...payload }`) proxied through a NAP capability domain.
 
 This monorepo holds the napplet-side packages, the build plugin, the CLI, the conformance tooling, the agent skills, and the [napplet.run](https://napplet.run) site. The protocol itself lives outside this repo: [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) defines the napplet ⇄ shell contract and the [NAPs track](https://github.com/napplet/naps) defines each capability domain. Everything here is non-normative and defers to those living documents.
+
+The [experimental WASM projection](packages/cli/README.md#experimental-wasm-projection) packages a napplet as a portable WebAssembly module. `napplet wasm build` compiles the guest and writes an unsigned manifest. `napplet wasm check` validates the pair without running it. Neither command needs a browser.
 
 ## Quick start
 
@@ -74,7 +78,7 @@ The [agent skills guide](apps/docs/guide/agent-skills.md) covers the complete se
 | [@napplet/sdk](packages/sdk) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fsdk?label=npm)](https://www.npmjs.com/package/@napplet/sdk) | [![JSR](https://jsr.io/badges/@napplet/sdk)](https://jsr.io/@napplet/sdk) | Named TypeScript exports wrapping `window.napplet` for bundler consumers, with a domain wrapper and NAP message types per domain (`relay`, `storage`, `intent`, `navigation`, `llm`, …). |
 | [@napplet/nap](packages/nap) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fnap?label=npm)](https://www.npmjs.com/package/@napplet/nap) | [![JSR](https://jsr.io/badges/@napplet/nap)](https://jsr.io/@napplet/nap) | One subpath per active NAP domain, each with barrel plus granular `types` / `shim` / `sdk` exports. Tree-shakable (`sideEffects: false`). See the [subpath reference](packages/nap/README.md). |
 | [@napplet/vite-plugin](packages/vite-plugin) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fvite-plugin?label=npm)](https://www.npmjs.com/package/@napplet/vite-plugin) | [![JSR](https://jsr.io/badges/@napplet/vite-plugin)](https://jsr.io/@napplet/vite-plugin) | Builds current NIP-5D manifests: hashes the final `index.html` artifact, emits description content and capability/intent metadata, and defaults to single-file output. |
-| [@napplet/cli](packages/cli) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fcli?label=npm)](https://www.npmjs.com/package/@napplet/cli) | [![JSR](https://jsr.io/badges/@napplet/cli)](https://jsr.io/@napplet/cli) | Standalone CLI for creating projects, owning deploy metadata, discovering builds, and deploying signed manifests. JSR/Deno remains an alternative install route. |
+| [@napplet/cli](packages/cli) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fcli?label=npm)](https://www.npmjs.com/package/@napplet/cli) | [![JSR](https://jsr.io/badges/@napplet/cli)](https://jsr.io/@napplet/cli) | Standalone CLI for web applet development and deployment, plus portable WASM builds and checks. JSR/Deno remains an alternative install route. |
 | [@napplet/boilerplate](packages/boilerplate) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fboilerplate?label=npm)](https://www.npmjs.com/package/@napplet/boilerplate) | — | Project-only generator behind `napplet create`. Clones the maintained Vite + TypeScript starter without setting deployment metadata. |
 | [@napplet/conformance](packages/conformance) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fconformance?label=npm)](https://www.npmjs.com/package/@napplet/conformance) | [![JSR](https://jsr.io/badges/@napplet/conformance)](https://jsr.io/@napplet/conformance) | Browser-safe conformance engine: envelope validators for the active NAP domains, a signed manifest-event validator, a reference mock shell, the zero-config check catalog, and pretty/JSON/JUnit reporters. |
 | [@napplet/conformance-cli](packages/conformance-cli) | [![npm](https://img.shields.io/npm/v/%40napplet%2Fconformance-cli?label=npm)](https://www.npmjs.com/package/@napplet/conformance-cli) | — | Headless `napplet-conformance` runner. Drives the engine against a napplet in real Chromium (Playwright) and sets a CI exit code. npm-only. |

@@ -44,6 +44,13 @@ export function renderGuide(): string {
    Use --no-color for plain terminal output.
    Deploy docs: ${DOCS_BASE}/packages/cli.html
 
+Experimental WASM projection
+----------------------------
+Build and check a trusted guest project without a browser.
+   napplet wasm build ./my-guest
+   napplet wasm check ./my-guest/dist
+   More options: napplet wasm --help
+
 Documentation
 -------------
 Getting started: ${DOCS_BASE}/guide/getting-started.html

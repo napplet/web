@@ -10,6 +10,7 @@ Create and develop
   guide                 Read the developer workflow
   discover              Find built napplets (JSON)
   paja                  Open the local development shell
+  wasm                  Build or check a portable WASM napplet (experimental)
 
 Verify and publish
 ------------------
@@ -53,6 +54,21 @@ Get started
 
 Run napplet <command> --help for options and examples.
 `;
+
+export const WASM_HELP = `Usage: napplet wasm <build|check> [path] [options]
+
+  build [project-dir]   Compile a trusted project with napplet.json (default: .)
+  check [dist-dir]      Check manifest, bytes and ABI without execution (default: dist)
+  --out-dir <dir>       Build output directory (default: <project-dir>/dist)
+  --json                Write the toolkit's machine-readable report
+
+Build and check portable guests for the WASM projection without a browser.
+Rust projects require Cargo and the wasm32-unknown-unknown target.
+Builds emit app.wasm and an unsigned manifest.json. Verify signatures in the
+shell before loading distributed modules. No shim, upload or publishing.
+
+  napplet wasm build ./my-guest
+  napplet wasm check ./my-guest/dist --json`;
 
 const details: Record<string, string> = {
   update: `Usage: napplet update
@@ -168,6 +184,7 @@ Offline preview only; does not sign or publish.`,
  * @example commandHelp("deploy")
  */
 export function commandHelp(command: string): string {
+  if (command === "wasm") return WASM_HELP;
   const detail = details[command];
   return detail ? `${detail}\n\nAll commands: -i/--non-interactive, --no-color, --migrate-config, --help\n` : HELP;
 }

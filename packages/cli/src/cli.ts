@@ -30,6 +30,7 @@ import { commandInit, loadProjectConfig } from "./config-command.ts";
 import { commandDeploy } from "./deploy-command.ts";
 import { commandHelp, HELP } from "./help.ts";
 import { commandUpdate } from "./update-command.ts";
+import { commandWasm } from "./wasm-command.ts";
 export { loadDeployConfig } from "./config-command.ts";
 export type { DeployConfigLoaderOptions } from "./config-command.ts";
 export { runPackageCli, resolveConformanceCommand, resolvePajaArgs } from "./package-runner.ts";
@@ -42,6 +43,7 @@ export type PackageCliRunner = (args: readonly string[]) => number | Promise<num
 export interface CliMainOptions {
   runCreate?: PackageCliRunner;
   runScreenshot?: PackageCliRunner;
+  runWasm?: PackageCliRunner;
   configMigration?: ConfigMigrationOptions;
   /** Set by the standalone release entrypoint for official builds. */
   officialStandalone?: boolean;
@@ -162,6 +164,8 @@ async function route(parsed: ParsedArgs, options: CliMainOptions): Promise<numbe
       return await commandConformance(parsed.rest);
     case "paja":
       return await commandPaja(parsed.rest);
+    case "wasm":
+      return await (options.runWasm ?? commandWasm)(parsed.rest);
     default:
       console.error(`Unknown command: ${parsed.command}\n`);
       console.error(HELP);
