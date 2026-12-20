@@ -11,6 +11,8 @@ Deno.test("napplet guide presents the workflow with contextual and closing docs 
     "napplet paja -- pnpm vite --host 127.0.0.1",
     "napplet deploy --dry-run",
     "napplet deploy",
+    "napplet wasm build ./my-guest",
+    "napplet wasm check ./my-guest/dist",
   ];
   let offset = -1;
   for (const command of commands) {

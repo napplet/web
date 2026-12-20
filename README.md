@@ -54,6 +54,8 @@ napplet deploy
 
 `napplet create` downloads the maintained Vite + TypeScript starter. `napplet init` owns deployment name, title, description, archetype roles and conventions, relays, and Blossom servers in `.napplet/config.yaml`. The standalone CLI provisions its own cached tooling for screenshots, conformance, and Paja, so no host Node.js, npm, npx, Deno, Git, or Kehto installation is required. Node.js 20+ is needed by the generated Vite project and the optional skills.sh CLI.
 
+For a standalone WebAssembly project, use [the experimental WASM commands](packages/cli/README.md#experimental-wasm). `napplet wasm build` compiles the guest and writes an unsigned manifest. `napplet wasm check` validates the pair without running it.
+
 `napplet deploy` captures a screenshot (also available as `napplet screenshot --output preview.png`) and publishes a separate Zapstore application event by default; use `--no-screenshot` and/or `--no-zapstore` to opt out. See the [CLI guide](packages/cli/README.md#screenshots-and-zapstore-metadata) for configuration, browser setup, and dry-run examples.
 
 ### Agent skills

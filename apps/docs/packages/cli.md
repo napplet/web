@@ -8,7 +8,7 @@ artifacts, inspects deploy plans, signs manifest events, uploads files to
 Blossom servers, publishes to relays, and runs local napplet tooling such as
 conformance and Paja.
 
-The standalone binary runs every built-in command without separately installed Node.js, npm, npx, Deno, Git, Kehto, or browser tooling. Screenshot, conformance, and Paja commands download a private, checksum-verified Node runtime and maintained packages on first use; browser commands also provision Chromium. Linux captures include the browser libraries and fonts. Downloads live in the CLI cache and never install into your project or global PATH.
+The standalone binary runs every built-in command without separately installed Node.js, npm, npx, Deno, Git, Kehto, or browser tooling. Screenshot, conformance, Paja and WASM commands download a private, checksum-verified Node runtime and maintained tools on first use. Browser commands also provision Chromium. Compiling a Rust guest requires Cargo and the WASM target. Linux captures include the browser libraries and fonts. Downloads live in the CLI cache and never install into your project or global PATH.
 
 First use of these tools requires network access and a writable cache. Later invocations reuse the downloads. The default cache is `~/Library/Caches/napplet` on macOS, `$XDG_CACHE_HOME/napplet` (or `~/.cache/napplet`) on Linux, and `%LOCALAPPDATA%\napplet` on Windows. Set `NAPPLET_CACHE_DIR` to choose another location; copying a populated cache between machines with the same OS and architecture supports offline tooling. User-configured `conformance.command`, `paja.command`, and app-server commands passed to Paja use the software you explicitly select.
 
@@ -73,7 +73,7 @@ to remote signers.
 
 ## Quick start
 
-Run the same path for every new project:
+To create a web applet, follow these steps. For a WebAssembly guest, see [Experimental WASM](#experimental-wasm).
 
 ```bash
 napplet create my-napplet
@@ -123,7 +123,39 @@ napplet keys delete --name <ref>
 napplet keys doctor
 napplet conformance [--config <file>] [--all] [-- <args>]
 napplet paja [--config <file>] [-- <args>]
+napplet wasm build [project-dir] [--out-dir <dir>] [--json]
+napplet wasm check [dist-dir] [--json]
 ```
+
+## Experimental WASM
+
+Use the [WASM Web projection draft](https://github.com/napplet/naps/blob/6ca494ce66a7ad51e124ff3519d4414d078cbd57/projections/wasm-web.md) for the protocol and [the matching napplet/wasm revision](https://github.com/napplet/wasm/tree/561cc3f7d708a7be5c6aa44ab928cdd1fda20f07) for the guest SDK and examples. These commands delegate to the toolkit using the CLI's private Node runtime. On first use the CLI downloads the pinned toolkit archive. It verifies the SHA-256 on every run.
+
+To try the Snake example, install Rust with Cargo and run the following from the toolkit checkout. Only build trusted source because Cargo can run build scripts.
+
+```sh
+rustup target add wasm32-unknown-unknown
+napplet wasm build examples/snake --out-dir dist
+napplet wasm check dist --json
+```
+
+A Rust project has a `Cargo.toml` with a `cdylib` target and a `napplet.json` like this one. The [toolkit build guide](https://github.com/napplet/wasm/blob/561cc3f7d708a7be5c6aa44ab928cdd1fda20f07/docs/build.md) covers workspace settings, offline builds and custom Rust flags.
+
+```json
+{
+  "title": "Sketchbook",
+  "description": "Draw and save sketches.",
+  "surface": "rgba8",
+  "requires": ["storage"],
+  "optional": ["theme"]
+}
+```
+
+Choose `rgba8` to draw pixels or `none` for a headless guest. The example needs storage to load and can run without theme support. The shell checks required (`R`) and optional (`O`) domains separately and enforces permissions for every operation. Use `crate` to select a Cargo workspace member or `module` to package a precompiled guest from a relative path inside the project.
+
+`build` writes `app.wasm` and an unsigned kind 1063 `manifest.json` template under the project's `dist` by default. Keep signed releases in a separate directory because rebuilding replaces both files. These commands bypass the HTML build, shim, web configuration and deployment flow. `check` validates manifest structure, size, SHA-256 and ABI without executing the guest. Both commands accept `--json` for a report with paths, hash, byte count, contracts, surface and signature status.
+
+An `unsigned` or `unchecked` result establishes no publisher identity. For distribution, set an HTTPS `url`, sign the event separately and have the shell verify the signature and bytes. A trusted local install requires an independent artifact hash. Neither command signs, uploads or publishes.
 
 ## Layouts
 
