@@ -1,6 +1,6 @@
 # @napplet/cli
 
-Standalone CLI for creating, configuring, inspecting, testing, and deploying napplets. The standalone binary runs every built-in command without separately installed Node.js, npm, npx, Deno, Git, Kehto, or browser tooling. Screenshot, conformance, Paja and WASM commands download a private, checksum-verified Node runtime and maintained tools on first use. Browser commands also provision Chromium. Compiling a Rust guest requires Cargo and the WASM target. Linux captures include the browser libraries and fonts. Downloads live in the CLI cache and never install into your project or global PATH.
+Standalone CLI for web applet development and deployment, plus portable WASM builds and checks. The standalone binary runs every built-in command without separately installed Node.js, npm, npx, Deno, Git, Kehto, or browser tooling. Screenshot, conformance, Paja and WASM commands download a private, checksum-verified Node runtime and maintained tools on first use. Browser commands also provision Chromium. Compiling a Rust guest requires Cargo and the WASM target. Linux captures include the browser libraries and fonts. Downloads live in the CLI cache and never install into your project or global PATH.
 
 First use of these tools requires network access and a writable cache. Later invocations reuse the downloads. The default cache is `~/Library/Caches/napplet` on macOS, `$XDG_CACHE_HOME/napplet` (or `~/.cache/napplet`) on Linux, and `%LOCALAPPDATA%\napplet` on Windows. Set `NAPPLET_CACHE_DIR` to choose another location; copying a populated cache between machines with the same OS and architecture supports offline tooling. User-configured `conformance.command`, `paja.command`, and app-server commands passed to Paja use the software you explicitly select.
 
@@ -151,9 +151,11 @@ napplet wasm build [project-dir] [--out-dir <dir>] [--json]
 napplet wasm check [dist-dir] [--json]
 ```
 
-### Experimental WASM
+### Experimental WASM projection
 
-Use the [WASM Web projection draft](https://github.com/napplet/naps/blob/6ca494ce66a7ad51e124ff3519d4414d078cbd57/projections/wasm-web.md) for the protocol and [the matching napplet/wasm revision](https://github.com/napplet/wasm/tree/26a703edd67612b7323c8d1dca5d267fec83ea8d) for the guest SDK and examples. These commands delegate to the toolkit using the CLI's private Node runtime. On first use the CLI downloads the pinned toolkit archive. It verifies the SHA-256 on every run.
+The [WASM projection draft](https://github.com/napplet/naps/blob/c10e73c8ed0e81bc3e2421a3f336eed4defadb39/projections/wasm.md) defines a portable module, manifest and ABI. A browser is one possible host. A native shell can load the same guest if it implements the projection and supports the guest's surface and required contracts.
+
+See [the matching napplet/wasm revision](https://github.com/napplet/wasm/tree/f68a2889b443cfde2e22e3e329beb1b1edd4f2ad) for the guest SDK and examples. `napplet wasm build` and `napplet wasm check` use the CLI's private Node runtime and work without a browser. On first use the CLI downloads the pinned toolkit archive. It verifies the SHA-256 on every run.
 
 To try the Snake example, install Rust with Cargo and run the following from the toolkit checkout. Only build trusted source because Cargo can run build scripts.
 
@@ -163,7 +165,7 @@ napplet wasm build examples/snake --out-dir dist
 napplet wasm check dist --json
 ```
 
-A Rust project has a `Cargo.toml` with a `cdylib` target and a `napplet.json` like this one. The [toolkit build guide](https://github.com/napplet/wasm/blob/26a703edd67612b7323c8d1dca5d267fec83ea8d/docs/build.md) covers workspace settings, offline builds and custom Rust flags.
+A Rust project has a `Cargo.toml` with a `cdylib` target and a `napplet.json` like this one. The [toolkit build guide](https://github.com/napplet/wasm/blob/f68a2889b443cfde2e22e3e329beb1b1edd4f2ad/docs/build.md) covers workspace settings, offline builds and custom Rust flags.
 
 ```json
 {

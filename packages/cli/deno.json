@@ -2,7 +2,7 @@
   "extends": "../../deno.json",
   "name": "@napplet/cli",
   "version": "0.17.1",
-  "description": "Standalone CLI for creating, configuring, testing, and deploying napplets",
+  "description": "Standalone CLI for web applet development and deployment, plus portable WASM builds and checks",
   "license": "MIT",
   "exports": {
     ".": "./src/mod.ts",

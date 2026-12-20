@@ -57,6 +57,7 @@ Deno.test("wasm help and unknown commands never provision the private tools", as
   const write = (value: string) => output.push(value);
   const streams = { writeStdout: write, writeStderr: write };
   assertEquals(commandHelp("wasm"), WASM_HELP);
+  assert(WASM_HELP.includes("WASM projection without a browser"));
   assertEquals(await commandWasm([], streams), 0);
   assertEquals(await commandWasm(["--help"], streams), 0);
   assertEquals(await commandWasm(["publish", "--json"], streams), 2);

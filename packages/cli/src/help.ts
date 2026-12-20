@@ -10,7 +10,7 @@ Create and develop
   guide                 Read the developer workflow
   discover              Find built napplets (JSON)
   paja                  Open the local development shell
-  wasm                  Build or check a standalone WASM napplet (experimental)
+  wasm                  Build or check a portable WASM napplet (experimental)
 
 Verify and publish
 ------------------
@@ -62,6 +62,7 @@ export const WASM_HELP = `Usage: napplet wasm <build|check> [path] [options]
   --out-dir <dir>       Build output directory (default: <project-dir>/dist)
   --json                Write the toolkit's machine-readable report
 
+Build and check portable guests for the WASM projection without a browser.
 Rust projects require Cargo and the wasm32-unknown-unknown target.
 Builds emit app.wasm and an unsigned manifest.json. Verify signatures in the
 shell before loading distributed modules. No shim, upload or publishing.
