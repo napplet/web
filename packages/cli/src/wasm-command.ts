@@ -9,8 +9,8 @@ import { cacheFileExists, toolCacheDir } from "./tool-cache.ts";
 
 type ToolkitPin = { revision: string; sha256: string };
 const TOOLKIT: ToolkitPin = {
-  revision: "561cc3f7d708a7be5c6aa44ab928cdd1fda20f07",
-  sha256: "13c8fc2d812535941de5d817be52a40558359d9a567c43c973b44a08e4e99483",
+  revision: "26a703edd67612b7323c8d1dca5d267fec83ea8d",
+  sha256: "6b45151f2541299e176e7c65c5db5a2fd4ee7efef32db7269fc8bd3ec9e75842",
 };
 
 interface Options extends Pick<PackageCliRunOptions, "runner" | "writeStdout" | "writeStderr"> {

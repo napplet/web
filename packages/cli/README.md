@@ -153,7 +153,7 @@ napplet wasm check [dist-dir] [--json]
 
 ### Experimental WASM
 
-Use the [WASM Web projection draft](https://github.com/napplet/naps/blob/6ca494ce66a7ad51e124ff3519d4414d078cbd57/projections/wasm-web.md) for the protocol and [the matching napplet/wasm revision](https://github.com/napplet/wasm/tree/561cc3f7d708a7be5c6aa44ab928cdd1fda20f07) for the guest SDK and examples. These commands delegate to the toolkit using the CLI's private Node runtime. On first use the CLI downloads the pinned toolkit archive. It verifies the SHA-256 on every run.
+Use the [WASM Web projection draft](https://github.com/napplet/naps/blob/6ca494ce66a7ad51e124ff3519d4414d078cbd57/projections/wasm-web.md) for the protocol and [the matching napplet/wasm revision](https://github.com/napplet/wasm/tree/26a703edd67612b7323c8d1dca5d267fec83ea8d) for the guest SDK and examples. These commands delegate to the toolkit using the CLI's private Node runtime. On first use the CLI downloads the pinned toolkit archive. It verifies the SHA-256 on every run.
 
 To try the Snake example, install Rust with Cargo and run the following from the toolkit checkout. Only build trusted source because Cargo can run build scripts.
 
@@ -163,7 +163,7 @@ napplet wasm build examples/snake --out-dir dist
 napplet wasm check dist --json
 ```
 
-A Rust project has a `Cargo.toml` with a `cdylib` target and a `napplet.json` like this one. The [toolkit build guide](https://github.com/napplet/wasm/blob/561cc3f7d708a7be5c6aa44ab928cdd1fda20f07/docs/build.md) covers workspace settings, offline builds and custom Rust flags.
+A Rust project has a `Cargo.toml` with a `cdylib` target and a `napplet.json` like this one. The [toolkit build guide](https://github.com/napplet/wasm/blob/26a703edd67612b7323c8d1dca5d267fec83ea8d/docs/build.md) covers workspace settings, offline builds and custom Rust flags.
 
 ```json
 {
