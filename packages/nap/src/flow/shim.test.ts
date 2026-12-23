@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { FlowOutboundMessage, FlowPull } from '@napplet/core';
+import type { FlowHandle, FlowOutboundMessage, FlowPull } from '@napplet/core';
 import { connectShell, onShellMessage } from '../boundary.js';
 import { installFakeShell } from '../test-support/fake-shell.js';
 import { installFlowShim } from './shim.js';
@@ -63,10 +63,10 @@ describe('NAP-FLOW private transport', () => {
   });
 });
 
-it('captures the task scheduler at connection time and leaves other domains on the original route', () => {
-  let drain!: () => void;
-  vi.stubGlobal('scheduler', { postTask: (fn: () => void) => { drain = fn; } });
-  const shell = installFakeShell();
+it('defers an inline captured scheduler and leaves other domains on the original route', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('scheduler', { postTask: (fn: () => void) => { fn(); return Promise.resolve(); } });
+  const shell = installFakeShell({ testRealm: true });
   const api = installFlowShim(true)!;
   const receive = vi.fn();
   const off = onShellMessage(receive);
@@ -78,16 +78,17 @@ it('captures the task scheduler at connection time and leaves other domains on t
   shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
   expect(receive).toHaveBeenCalledExactlyOnceWith({ type: 'theme.changed', theme: {} });
   expect(shell.sent).toEqual([]);
-  drain();
+  await vi.runAllTimersAsync();
   expect(shell.sent).toEqual([{ type: 'flow.signal', flowId: 'v', payload: false }]);
   off();
   installFlowShim(false);
 });
 
-it('retires FLOW asynchronously on private-port failure without interrupting other domains', () => {
+it('keeps an earlier explicit terminal authoritative over later private-port loss', async () => {
   const tasks: Array<() => void> = [];
-  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); } });
-  const shell = installFakeShell();
+  vi.useFakeTimers();
+  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); return Promise.resolve(); } });
+  const shell = installFakeShell({ testRealm: true });
   const reasons = vi.fn();
   const otherDomain = vi.fn();
   const api = installFlowShim(true)!;
@@ -95,6 +96,8 @@ it('retires FLOW asynchronously on private-port failure without interrupting oth
   api.onOpened(flow => { flow.onClosed(reasons); });
 
   shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
+  for (const task of tasks.splice(0)) task();
+  await vi.runAllTimersAsync();
   shell.deliver({ type: 'flow.closed', flowId: 'v', reason: 'revoked' });
   shell.fail();
   shell.deliver({ type: 'theme.changed', theme: {} });
@@ -104,31 +107,83 @@ it('retires FLOW asynchronously on private-port failure without interrupting oth
   expect(installFlowShim(true)).toBeUndefined();
   expect(otherDomain).toHaveBeenCalledExactlyOnceWith({ type: 'theme.changed', theme: {} });
   for (const task of tasks) task();
+  await vi.runAllTimersAsync();
   expect(reasons).toHaveBeenCalledExactlyOnceWith('revoked');
   expect(installFlowShim(false)).toBeUndefined();
   off();
 });
 
-it('retires FLOW asynchronously when the private port closes', () => {
+it('closes FLOW as failed once and suppresses queued work after a message error', async () => {
   const tasks: Array<() => void> = [];
-  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); } });
-  const shell = installFakeShell();
+  vi.useFakeTimers();
+  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); return Promise.resolve(); } });
+  const shell = installFakeShell({ testRealm: true });
+  const reasons = vi.fn();
+  const pulls = vi.fn();
+  const signals = vi.fn();
+  const otherDomain = vi.fn();
+  const api = installFlowShim(true)!;
+  const off = onShellMessage(otherDomain);
+  let flow!: FlowHandle;
+  api.onOpened(handle => {
+    flow = handle;
+    handle.onClosed(reasons);
+    handle.onPull(pulls);
+    handle.onSignal(signals);
+  });
+
+  shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
+  for (const task of tasks.splice(0)) task();
+  await vi.runAllTimersAsync();
+  shell.deliver({ type: 'flow.pull', flowId: 'v', id: 'a', start: 0, length: 1, payload: null });
+  shell.deliver({ type: 'flow.signal', flowId: 'v', payload: false });
+  shell.fail();
+  expect(installFlowShim(true)).toBeUndefined();
+  shell.deliver({ type: 'flow.pull', flowId: 'v', id: 'b', start: 1, length: 1, payload: null });
+  shell.deliver({ type: 'flow.signal', flowId: 'v', payload: true });
+  shell.deliver({ type: 'theme.changed', theme: {} });
+  expect(flow.signal(null)).toBe(false);
+  installFlowShim(false);
+
+  expect(reasons).not.toHaveBeenCalled();
+  expect(pulls).not.toHaveBeenCalled();
+  expect(signals).not.toHaveBeenCalled();
+  expect(otherDomain).toHaveBeenCalledExactlyOnceWith({ type: 'theme.changed', theme: {} });
+  for (const task of tasks) task();
+  await vi.runAllTimersAsync();
+  expect(reasons).toHaveBeenCalledExactlyOnceWith('failed');
+  flow.onClosed(reasons);
+  expect(reasons).toHaveBeenCalledTimes(2);
+  expect(reasons).toHaveBeenLastCalledWith('failed');
+  expect(installFlowShim(true)).toBeUndefined();
+  expect(installFlowShim(false)).toBeUndefined();
+  off();
+});
+
+it('retires FLOW asynchronously when the private port closes', async () => {
+  const tasks: Array<() => void> = [];
+  vi.useFakeTimers();
+  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); return Promise.resolve(); } });
+  const shell = installFakeShell({ testRealm: true });
   const reasons = vi.fn();
   const api = installFlowShim(true)!;
   api.onOpened(flow => { flow.onClosed(reasons); });
 
   shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
+  for (const task of tasks.splice(0)) task();
+  await vi.runAllTimersAsync();
   shell.close();
 
   expect(reasons).not.toHaveBeenCalled();
   for (const task of tasks) task();
+  await vi.runAllTimersAsync();
   expect(reasons).toHaveBeenCalledExactlyOnceWith('revoked');
   expect(installFlowShim(true)).toBeUndefined();
   expect(installFlowShim(false)).toBeUndefined();
 });
 
 it('does not reopen FLOW after private-port loss before registration', () => {
-  const shell = installFakeShell();
+  const shell = installFakeShell({ testRealm: true });
   connectShell();
   shell.fail();
   expect(installFlowShim(true)).toBeUndefined();

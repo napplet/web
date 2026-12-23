@@ -6,8 +6,8 @@ function captureScheduler(): FlowScheduler {
     scheduler?: { postTask(task: () => void): Promise<void> };
   };
   const submit = host.scheduler?.postTask?.bind(host.scheduler);
-  if (submit) return task => { void submit(task); };
   const timer = globalThis.setTimeout.bind(globalThis);
+  if (submit) return task => { void submit(() => { timer(task, 0); }); };
   return task => { timer(task, 0); };
 }
 
@@ -26,6 +26,15 @@ export function bindFlowTransport(
   dispatch: (message: ShellMessage) => void,
 ): (enabled: boolean) => FlowApi | undefined {
   const schedule = captureScheduler();
+  let scheduledTerminal = false;
+  let lost: 'failed' | 'revoked' | undefined;
+  const scheduleDelivery: FlowScheduler = task => {
+    schedule(() => {
+      const retainTerminal = scheduledTerminal;
+      scheduledTerminal = false;
+      if (!lost || retainTerminal) task();
+    });
+  };
   const post = port.postMessage.bind(port);
   const own = Object.getOwnPropertyDescriptor;
   const getter = typeof MessageEvent !== 'undefined' && own(MessageEvent.prototype, 'data')?.get;
@@ -33,16 +42,16 @@ export function bindFlowTransport(
   const startsWith = Function.prototype.call.bind(String.prototype.startsWith);
   const listen = typeof port.addEventListener === 'function' ? port.addEventListener.bind(port) : undefined;
   let binding: FlowBinding | undefined;
-  let closed = false;
 
-  function retire(): void {
+  function retire(reason: 'failed' | 'revoked'): void {
+    if (lost) return;
+    lost = reason;
     const previous = binding;
-    closed = true;
     if (!previous) return;
     schedule(() => {
       if (binding !== previous) return;
       binding = undefined;
-      previous.dispose();
+      previous.dispose(reason);
     });
   }
 
@@ -52,27 +61,34 @@ export function bindFlowTransport(
     if (!message || typeof message !== 'object') return;
     const type = own(message, 'type')?.value;
     if (typeof type !== 'string') return;
-    if (startsWith(type, 'flow.')) binding?.receive(message);
+    if (startsWith(type, 'flow.')) {
+      if (!lost) {
+        if (type === 'flow.closed') scheduledTerminal = true;
+        binding?.receive(message);
+      }
+    }
     else dispatch(message);
   };
-  port.onmessageerror = retire;
-  listen?.('close', retire);
+  port.onmessageerror = () => { retire('failed'); };
+  listen?.('close', () => { retire('revoked'); });
 
   return enabled => {
     if (!enabled) {
+      if (lost) return undefined;
       const previous = binding;
       binding = undefined;
       previous?.dispose();
       return undefined;
     }
-    if (closed) return undefined;
+    if (lost) return undefined;
     // A native post is the single snapshot or ownership move. A retry through
     // generic proxy normalization would change the value or move it twice.
     binding ??= createFlow((message, transfer) => {
+      if (lost) return false;
       // The binding has already snapshotted and validated the transfer list.
       if (transfer?.length) post(message, transfer as ArrayBuffer[]);
       else post(message);
-    }, schedule);
+    }, scheduleDelivery);
     return binding.api;
   };
 }
