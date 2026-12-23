@@ -7,7 +7,16 @@ function captureScheduler(): FlowScheduler {
   };
   const submit = host.scheduler?.postTask?.bind(host.scheduler);
   const timer = globalThis.setTimeout.bind(globalThis);
-  if (submit) return task => { void submit(() => { timer(task, 0); }); };
+  if (submit) {
+    return task => {
+      let submitting = true;
+      void submit(() => {
+        if (submitting) timer(task, 0);
+        else task();
+      });
+      submitting = false;
+    };
+  }
   return task => { timer(task, 0); };
 }
 
