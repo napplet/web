@@ -126,3 +126,21 @@ it('retires FLOW asynchronously when the private port closes', () => {
   expect(installFlowShim(true)).toBeUndefined();
   expect(installFlowShim(false)).toBeUndefined();
 });
+
+it('does not reopen FLOW after private-port loss before registration', () => {
+  const shell = installFakeShell();
+  connectShell();
+  shell.fail();
+  expect(installFlowShim(true)).toBeUndefined();
+  expect(installFlowShim(false)).toBeUndefined();
+});
+
+it('keeps FLOW available when a private port exposes handler properties only', () => {
+  vi.stubGlobal('MessageChannel', class {
+    port1 = { close() {}, onmessage: null, postMessage() {} };
+    port2 = {};
+  });
+  vi.stubGlobal('window', { parent: { postMessage() {} } });
+  expect(installFlowShim(true)).toEqual({ onOpened: expect.any(Function) });
+  expect(installFlowShim(false)).toBeUndefined();
+});
