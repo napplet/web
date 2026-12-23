@@ -65,7 +65,7 @@ Branch `feat/cli-terminal-usability` ships guided missing-value recovery, `-i` p
 Phase: 164 (cli-terminal-usability) — verified and shipped
 Plan: 3 of 3
 Status: [PR #248](https://github.com/napplet/web/pull/248) open with six actual terminal screenshots
-Last activity: 2026-11-17 - Completed quick task 261117-lx9: align CVM registry selectors (#336)
+Last activity: 2026-12-23 - Completed quick task 261223-73x to retire deferred FLOW sessions reliably on overload, closure and lost transport.
 
 See phase 163 VERIFICATION.md and COVERAGE.md for evidence and disclosed release/specification/baseline limits. Earlier phase and quick-task records below are historical.
 
@@ -570,6 +570,7 @@ Full decision log in PROJECT.md Key Decisions table. Recent decisions affecting 
 
 | Quick ID | Task | Date | Commit | Artifacts |
 |----------|------|------|--------|-----------|
+| 261223-73x | Retire deferred FLOW sessions reliably on overload, closure and lost transport | 2026-12-23 | ee993b52, 2a5e9a85, b0114c19, 5849bafb, 209e1dd1 | [261223-73x-retire-deferred-flow-sessions-reliably-o](./quick/261223-73x-retire-deferred-flow-sessions-reliably-o/) |
 | 261223-1e6 | Add the optional NAP-FLOW processor binding, offline reference controls and Web buffer transfers | 2026-12-23 | a112d0db, 7f926cfb, 94f06df5, fd94aaa3, 91691be8 | [261223-1e6](./quick/261223-1e6-add-nap-flow-clocked-dataflow-bindings/) |
 | 261213-kwz | Security Lab checks host navigation prevention and shows failed probes first | 2026-12-13 | 45560b75, 9a04beaf | [261213-kwz](./quick/261213-kwz-security-lab-sandbox-review-and-failures/) |
 | 261209-k4d | Security Lab declares every NAP domain optional; probes the shell cannot run are blurred under "Can't run in this shell" | 2026-12-09 | feat/lab-optional-domains | [261209-k4d](./quick/261209-k4d-lab-optional-domains/) |
