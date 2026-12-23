@@ -1,0 +1,127 @@
+/**
+ * Check one NAP-FLOW payload without cloning it, running accessors or moving bytes.
+ * The size and traversal bounds are local Web binding policy. This function is
+ * self-contained so a shell can install the same check in an isolated prelude.
+ *
+ * @param value - Format-specific input, output or signal.
+ * @param transfer - Optional list of backing stores to hand off.
+ * @param onBytes - Receives the charge and distinct reachable stores, if any, on success.
+ * @returns A local verdict. Only a successful handoff may move listed stores.
+ * @example
+ * inspectFlowPayload({ frame: new Uint8Array(4) }); // 'ok'
+ */
+export function inspectFlowPayload(
+  value: unknown,
+  transfer?: readonly ArrayBuffer[],
+  onBytes?: (bytes: number, stores?: ReadonlySet<ArrayBuffer>) => void,
+): 'ok' | 'invalid' | 'overloaded' {
+  const maxBytes = 256 * 1024 * 1024;
+  const maxNodes = 65_536;
+  let bytes = 0;
+  let remaining = maxNodes;
+  let overloaded = false;
+  let ancestors: Set<object> | undefined;
+  let stores: Set<ArrayBuffer> | undefined;
+
+  function charge(count: number): boolean {
+    bytes += count;
+    if (bytes > maxBytes) overloaded = true;
+    return !overloaded;
+  }
+
+  // Include JSON quotes, escapes and UTF-8 bytes without materializing a second string.
+  function text(s: string): boolean {
+    if (!charge(2 + s.length)) return false;
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c === 34 || c === 92) bytes++;
+      else if (c < 32) bytes += c === 8 || c === 9 || c === 10 || c === 12 || c === 13 ? 1 : 5;
+      else if (c >= 0xd800 && c <= 0xdfff) {
+        const next = s.charCodeAt(i + 1);
+        if (c < 0xdc00 && next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 2;
+          i++;
+        } else bytes += 5;
+      } else if (c >= 0x80) bytes += c < 0x800 ? 1 : 2;
+    }
+    return charge(0);
+  }
+
+  function binary(item: object): boolean {
+    // Intrinsic getters check brands even with shadowed properties. The numeric
+    // view getter rejects DataView. The buffer getter rejects shared stores.
+    const buffer: ArrayBuffer = ArrayBuffer.isView(item)
+      ? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), 'buffer')!.get!.call(item)
+      : item;
+    if (stores?.has(buffer)) return true;
+    const size = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!.call(buffer);
+    if (Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get?.call(buffer)) return false;
+    if (size === 0) new Uint8Array(buffer, 0, 0); // Detached stores also report zero.
+    (stores ??= new Set()).add(buffer);
+    return charge(size);
+  }
+
+  function fields(item: object, depth: number): boolean {
+    const list = Array.isArray(item);
+    const keys = Reflect.ownKeys(item);
+    if (list && (keys.pop() !== 'length' || item.length !== keys.length)) return false;
+    if (keys.length > remaining) {
+      overloaded = true;
+      return false;
+    }
+    if (!charge(2 + Math.max(0, keys.length - 1))) return false;
+    for (let i = 0; i < keys.length; i++) {
+      const key = keys[i];
+      if (typeof key !== 'string') return false;
+      if (list ? key !== String(i) : !text(key) || !charge(1)) return false;
+      const field = Object.getOwnPropertyDescriptor(item, key);
+      if (!field?.enumerable || !Object.hasOwn(field, 'value') || !visit(field.value, depth + 1)) return false;
+    }
+    return true;
+  }
+
+  function visit(item: unknown, depth: number): boolean {
+    if (--remaining < 0 || depth > 32) {
+      overloaded = true;
+      return false;
+    }
+    if (item === null) return charge(4);
+    if (typeof item === 'boolean') return charge(item ? 4 : 5);
+    if (typeof item === 'string') return text(item);
+    if (typeof item === 'number') return Number.isFinite(item) && charge(String(item).length);
+    if (typeof item !== 'object') return false;
+    if (ArrayBuffer.isView(item)) return binary(item);
+    const prototype = Object.getPrototypeOf(item);
+    if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null) {
+      // Plain objects from another realm have that realm's Object.prototype.
+      const ctor = Object.getOwnPropertyDescriptor(prototype, 'constructor')?.value;
+      if (Object.getPrototypeOf(prototype) !== null || typeof ctor !== 'function'
+        || Function.prototype.toString.call(ctor) !== Function.prototype.toString.call(Object)) return binary(item);
+    }
+    if (ancestors?.has(item)) return false;
+    (ancestors ??= new Set()).add(item);
+    const ok = fields(item, depth);
+    ancestors.delete(item);
+    return ok;
+  }
+
+  try {
+    if (!visit(value, 0)) return overloaded ? 'overloaded' : 'invalid';
+    if (transfer !== undefined) {
+      if (!Array.isArray(transfer) || transfer.length > (stores?.size ?? 0)) return 'invalid';
+      if (transfer.length > 0) {
+        const listed = new Set<ArrayBuffer>();
+        for (let i = 0; i < transfer.length; i++) {
+          const store = transfer[i];
+          if (!stores?.has(store) || listed.has(store)) return 'invalid';
+          listed.add(store);
+        }
+      }
+    }
+  } catch {
+    // Invalid view brands, detached stores and inaccessible descriptors.
+    return 'invalid';
+  }
+  onBytes?.(bytes, stores);
+  return 'ok';
+}

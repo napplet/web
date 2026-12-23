@@ -259,3 +259,7 @@ export type * from './types/catalog.js';
 export type * from './types/torrent.js';
 
 export type * from './types/soulseek.js';
+
+export type * from './flow/types.js';
+export { createFlow, flowBindingSource } from './flow/binding.js';
+export { inspectFlowPayload } from './flow/payload.js';

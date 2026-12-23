@@ -462,3 +462,21 @@ This non-normative type guide follows the [NAP-NAVIGATION draft](https://github.
 ### Soulseek types
 
 `SoulseekApi`, the Soulseek records (`SoulseekInfo`, `SoulseekQuery`, `SoulseekFile`, `SoulseekQueryPage`, `SoulseekTransfer`, `SoulseekChunk`, `SoulseekFailure`), and the `soulseek` domain describe the optional `NappletGlobal.soulseek` binding. Byte counts are canonical decimal text and failures use the closed `SoulseekErrorCode` set. This non-normative type guide defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Clocked dataflow
+
+The optional [NAP-FLOW draft](https://github.com/napplet/naps/pull/170) uses the [Web projection's payload and transfer proposal](https://github.com/napplet/naps/pull/166). `FlowHandle` identifies an authorized processor and its clock. A processor can reply out of order, explicitly fail one pull and observe a cancellation. A successful local send reports acceptance by the binding. It provides no receipt from the remote endpoint.
+
+For an existing [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) prelude, `createFlow(post, schedule?)` accepts a synchronous sender on its authenticated private transport. Expose only `binding.api` as `window.napplet.flow`. Pass authenticated deliveries to `binding.receive(message)` in order. When dispatching from a port event, supply a trusted task scheduler captured before guest code starts. A microtask still lets a guest callback recover the carrier from `window.event`. The deferred queue holds at most 1,024 envelopes and drains on one scheduled task. The shell must bound bytes before posting. Omit the scheduler only if dispatch already happens outside the port event task. On replacement or revocation, call `binding.dispose()`. Never expose the sender, receiver or a port to guest code. The sender must preserve structured values, pass any supplied transfer list to the sole recipient and return false on local refusal. A transport exception ends the flow.
+
+`inspectFlowPayload(payload, transfer?, onBytes?)` checks the FLOW value profile without cloning or detaching anything. All operations are local, including format selection. URLs and operation-shaped records remain data even when the session has unrelated grants. A shell must keep FLOW independent of networking and signer services. The sender must isolate sensitive bytes because a typed view exposes the entire backing store. The optional callback reports the local byte charge and distinct reachable stores. This binding allows 256 live flows per registration, 1,024 credits per flow, 1,024 pending deliveries per kind, 256 MiB per payload and across undelivered payloads, and 65,536 visited values to depth 32. These bounds are implementation policy.
+
+Embedders can reproduce the factory expression without an additional bootstrap. Check out a reviewed commit, install with `pnpm install --frozen-lockfile`, and run the following from the repository root. Record the full commit and checksums with the embedded files. The expressions define functions and perform no installation.
+
+```sh
+pnpm --filter @napplet/core build
+node scripts/render-flow.mjs binding > flow.js
+node scripts/render-flow.mjs payload > payload.js
+git rev-parse HEAD
+shasum -a 256 flow.js payload.js
+```
