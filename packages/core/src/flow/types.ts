@@ -1,5 +1,5 @@
 /**
- * Web binding of the NAP-FLOW draft, https://github.com/napplet/naps/pull/170.
+ * Web binding of the reviewed experimental NAP-FLOW text.
  * Web payloads follow https://github.com/napplet/naps/pull/166.
  * The selected format determines the meaning of each opaque payload.
  */
@@ -87,8 +87,8 @@ export interface FlowBinding {
   readonly api: FlowApi;
   /** Feed only authenticated deliveries from this registration. */
   receive(message: unknown): void;
-  /** Revoke every live handle and release listeners. */
-  dispose(): void;
+  /** End every live handle locally and release listeners. */
+  dispose(reason?: 'failed' | 'revoked'): void;
 }
 
 /** Queue a task that runs after the private carrier's event has unwound. */

@@ -402,12 +402,12 @@ function bindFlow(post: FlowPost, schedule: FlowScheduler | undefined, parts: ty
     if (tasks) tasks.receive(message);
     else consume(message);
   }
-  function dispose(): void {
+  function dispose(reason: 'failed' | 'revoked' = 'revoked'): void {
     if (disposed) return;
     disposed = true;
     tasks?.reset();
     opened.end();
-    for (const flow of live.values()) flow.finish('revoked', false);
+    for (const flow of live.values()) flow.finish(reason, false);
   }
   return { api: Object.freeze({ onOpened: opened.subscribe }), receive, dispose };
 }

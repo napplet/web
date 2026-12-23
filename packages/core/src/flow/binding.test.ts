@@ -377,6 +377,51 @@ describe('private-port task isolation', () => {
     expect(signals).not.toHaveBeenCalled();
     expect(sent).toEqual([{ type: 'flow.close', flowId: 'undeliverable' }]);
   });
+
+  it.each([
+    ['createFlow', createFlow],
+    ['flowBindingSource', (post: FlowPost, schedule?: FlowScheduler) => {
+      const factory: typeof createFlow = runInNewContext(flowBindingSource());
+      return factory(post, schedule);
+    }],
+  ] as const)('releases deferred work as failed and defaults to revoked through %s', (_name, factory) => {
+    const tasks: Array<() => void> = [];
+    const binding = factory(() => undefined, task => { tasks.push(task); });
+    const pulls = vi.fn();
+    const signals = vi.fn();
+    const closed = vi.fn();
+    let flow!: FlowHandle;
+    binding.api.onOpened(handle => {
+      flow = handle;
+      handle.onPull(pulls);
+      handle.onSignal(signals);
+      handle.onClosed(closed);
+    });
+
+    binding.receive(opened);
+    tasks.shift()!();
+    binding.receive(pull);
+    binding.receive(signal);
+    binding.dispose('failed');
+    tasks.shift()!();
+    flow.onClosed(closed);
+
+    expect(pulls).not.toHaveBeenCalled();
+    expect(signals).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenNthCalledWith(1, 'failed');
+    expect(closed).toHaveBeenNthCalledWith(2, 'failed');
+    expect(flow.reply('a', null)).toBe(false);
+    expect(flow.signal(null)).toBe(false);
+    binding.dispose('failed');
+    expect(closed).toHaveBeenCalledTimes(2);
+
+    const defaultBinding = factory(() => undefined);
+    const defaultClosed = vi.fn();
+    defaultBinding.api.onOpened(handle => { handle.onClosed(defaultClosed); });
+    defaultBinding.receive({ ...opened, flowId: 'default' });
+    defaultBinding.dispose();
+    expect(defaultClosed).toHaveBeenCalledExactlyOnceWith('revoked');
+  });
 });
 
 describe('FLOW refusal and teardown under load', () => {
