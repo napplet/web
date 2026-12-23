@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlowOutboundMessage, FlowPull } from '@napplet/core';
 import { connectShell, onShellMessage } from '../boundary.js';
+import { installFakeShell } from '../test-support/fake-shell.js';
 import { installFlowShim } from './shim.js';
 
 afterEach(() => {
@@ -60,4 +61,25 @@ describe('NAP-FLOW private transport', () => {
       host.close();
     }
   });
+});
+
+it('captures the task scheduler at connection time and leaves other domains on the original route', () => {
+  let drain!: () => void;
+  vi.stubGlobal('scheduler', { postTask: (fn: () => void) => { drain = fn; } });
+  const shell = installFakeShell();
+  const api = installFlowShim(true)!;
+  const receive = vi.fn();
+  const off = onShellMessage(receive);
+  vi.stubGlobal('scheduler', { postTask: () => { throw new Error('replaced scheduler'); } });
+  api.onOpened(flow => { flow.signal(false); });
+  shell.deliver({});
+  shell.deliver(null);
+  shell.deliver({ type: 'theme.changed', theme: {} });
+  shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
+  expect(receive).toHaveBeenCalledExactlyOnceWith({ type: 'theme.changed', theme: {} });
+  expect(shell.sent).toEqual([]);
+  drain();
+  expect(shell.sent).toEqual([{ type: 'flow.signal', flowId: 'v', payload: false }]);
+  off();
+  installFlowShim(false);
 });

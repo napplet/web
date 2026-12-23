@@ -332,3 +332,99 @@ describe('private-port task isolation', () => {
     expect(context).toEqual(['v']);
   });
 });
+
+describe('FLOW refusal and teardown under load', () => {
+  it('keeps listener failures local and supports a late close unsubscription', () => {
+    const report = vi.fn();
+    vi.stubGlobal('reportError', report);
+    try {
+      const { flow, receive } = endpoint();
+      const fail = new Error('processor error');
+      const observed = vi.fn();
+      flow.onSignal(() => { throw fail; });
+      flow.onSignal(observed);
+      receive(signal);
+      expect(observed).toHaveBeenCalledExactlyOnceWith(signal.payload);
+      expect(report).toHaveBeenCalledExactlyOnceWith(fail);
+      flow.close();
+      flow.onClosed(observed)();
+      expect(observed).toHaveBeenLastCalledWith('closed');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects a malformed local transfer and rechecks work after reading options', () => {
+    const { flow, receive, sent } = endpoint();
+    receive(pull);
+    expect(() => Reflect.apply(flow.signal, flow, [null, { transfer: new Set() }])).toThrow(TypeError);
+    expect(() => flow.reply('a', Array(65_536).fill(null))).toThrow(RangeError);
+    const accepted = flow.reply('a', null, { get transfer() { receive(cancel); return []; } });
+    expect(accepted).toBe(false);
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses a signal without touching an independent result slot', () => {
+    const post = vi.fn<FlowPost>()
+      .mockReturnValueOnce(false)
+      .mockImplementationOnce(() => { throw new DOMException('uncloneable', 'DataCloneError'); })
+      .mockReturnValue(true);
+    const { flow, receive } = endpoint(post);
+    receive(pull);
+    expect(flow.signal(0)).toBe(false);
+    expect(() => flow.signal(0)).toThrow('uncloneable');
+    expect(flow.reply('a', true)).toBe(true);
+  });
+
+  it('bounds retained pulls and cancellation notices while allowing active subscribers to keep up', () => {
+    const waiting = endpoint();
+    const reason = vi.fn();
+    waiting.flow.onClosed(reason);
+    waiting.receive({ ...signal, payload: new ArrayBuffer(256 * 1024 * 1024) });
+    waiting.receive(pull);
+    expect(reason).toHaveBeenCalledExactlyOnceWith('overloaded');
+    const active = endpoint();
+    active.flow.onPull(() => undefined);
+    for (let i = 0; i <= 1024; i++) {
+      active.receive({ ...pull, id: String(i) });
+      active.receive({ ...cancel, pullId: String(i) });
+    }
+    active.flow.onClosed(reason);
+    expect(reason.mock.calls).toEqual([['overloaded'], ['overloaded']]);
+  });
+
+  it('suppresses work already queued for a flow that overran, even before its first task', () => {
+    let run!: () => void;
+    const post = vi.fn<FlowPost>();
+    const instance = createFlow(post, callback => { run = callback; });
+    const onSignal = vi.fn();
+    const onClosed = vi.fn();
+    instance.api.onOpened(flow => {
+      flow.onSignal(onSignal);
+      flow.onClosed(onClosed);
+    });
+    instance.receive(null);
+    instance.receive(opened);
+    for (let i = 0; i < 1024; i++) instance.receive(signal);
+    run();
+    expect(onSignal).not.toHaveBeenCalled();
+    expect(onClosed).toHaveBeenCalledExactlyOnceWith('overloaded');
+    expect(post).toHaveBeenCalledExactlyOnceWith(close);
+  });
+
+  it('stops a draining task if its first callback revokes the registration', () => {
+    let run!: () => void;
+    const post = vi.fn<FlowPost>();
+    const instance = createFlow(post, callback => { run = callback; });
+    const onClosed = vi.fn();
+    instance.api.onOpened(flow => {
+      flow.onClosed(onClosed);
+      instance.dispose();
+    });
+    instance.receive(opened);
+    for (let i = 0; i < 1024; i++) instance.receive(signal);
+    run();
+    expect(onClosed).toHaveBeenCalledExactlyOnceWith('revoked');
+    expect(post).not.toHaveBeenCalled();
+  });
+});

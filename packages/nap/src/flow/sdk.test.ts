@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { dispatch } from '@napplet/core';
 import { DOMAIN, flowOnOpened, type FlowNapMessage } from './index.js';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -14,4 +15,5 @@ it('resolves the optional FLOW domain for each registration', () => {
   expect(onOpened).toHaveBeenCalledExactlyOnceWith(receive);
   const failed: FlowNapMessage = { type: 'flow.pull.result', flowId: 'v', id: 'c', error: 'frame unavailable' };
   expect(failed.type).toBe(DOMAIN + '.pull.result');
+  expect(dispatch(failed)).toBe(true);
 });

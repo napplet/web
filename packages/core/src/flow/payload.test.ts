@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { inspectFlowPayload } from './payload.js';
 
@@ -83,4 +84,19 @@ describe('NAP-FLOW payloads on the Web projection', () => {
     expect(inspectFlowPayload([value])).toBe('overloaded');
     expect(inspectFlowPayload(new ArrayBuffer(256 * 1024 * 1024 + 1))).toBe('overloaded');
   });
+});
+
+it('accounts for surrounding text and container syntax at the aggregate byte limit', () => {
+  const block = new ArrayBuffer(256 * 1024 * 1024 - 12);
+  for (const value of [[block, 12345678, 'a'], [block, 12345678, []], [block, 123, { a: 0 }]]) {
+    expect(inspectFlowPayload(value)).toBe('overloaded');
+  }
+  expect(inspectFlowPayload([block, 123, null])).toBe('ok');
+});
+
+it('accepts plain records from another realm and refuses resizable stores or custom prototypes', () => {
+  expect(inspectFlowPayload(runInNewContext('({ view: new Uint16Array(2) })'))).toBe('ok');
+  expect(inspectFlowPayload(Reflect.construct(ArrayBuffer, [4, { maxByteLength: 16 }]))).toBe('invalid');
+  expect(inspectFlowPayload(Object.create(Object.create(null)))).toBe('invalid');
+  expect(inspectFlowPayload(Object.create(Object.assign(Object.create(null), { constructor: Date })))).toBe('invalid');
 });

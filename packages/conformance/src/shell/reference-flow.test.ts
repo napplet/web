@@ -209,3 +209,32 @@ it('requires a new pull to chain processors and never routes by a nested or forg
     { type: 'flow.pull', id: nextId, flowId: next.flowId, start: 0, length: 1, payload },
   ]);
 });
+
+it('reserves and restores capacity across invalid control, local rejection and reentrant close', () => {
+  const { shell, control, consumer } = fixture();
+  expect(shell.handleFrom(endpoint, { type: 'flow.signal', payload: 0 })).toEqual([]);
+  expect(() => Reflect.apply(control.signal, control, [null, { transfer: 'unexpected' }])).toThrow(TypeError);
+  expect(() => control.pull(0, 1, Array(65_536).fill(false))).toThrow(RangeError);
+  const next = control.pull(0, 1, null, { get transfer() { control.close(); return []; } });
+  expect(next).toBeNull();
+  expect(control.outstanding).toBe(0);
+  expect(consumer.onClosed).toHaveBeenCalledExactlyOnceWith('closed');
+});
+
+it('bounds open flows and completes teardown when a consumer throws', () => {
+  const { shell, consumer } = fixture();
+  for (let i = 1; i < 256; i++) expect(shell.openFlow(endpoint.id, descriptor, consumer)).not.toBeNull();
+  expect(shell.openFlow(endpoint.id, descriptor, consumer)).toBeNull();
+  const error = new Error('application closed');
+  const report = vi.fn();
+  vi.stubGlobal('reportError', report);
+  try {
+    consumer.onClosed.mockImplementationOnce(() => { throw error; });
+    shell.reset();
+    expect(consumer.onClosed).toHaveBeenCalledTimes(256);
+    expect(report).toHaveBeenCalledExactlyOnceWith(error);
+    shell.terminateEndpoint(endpoint.id);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
