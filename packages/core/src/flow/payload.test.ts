@@ -21,6 +21,71 @@ describe('NAP-FLOW payloads on the Web projection', () => {
     expect(a.byteLength).toBe(32);
   });
 
+  it('charges one backing store once and reports its identity even for foreign views', () => {
+    const view: Float32Array<ArrayBuffer> = runInNewContext('new Float32Array(new ArrayBuffer(32), 4, 2)');
+    const store = view.buffer;
+    const payload = [view, store, view.subarray(1)];
+    expect(inspectFlowPayload(payload, [store])).toBe('ok');
+    expect(inspectFlowPayload(payload, [new ArrayBuffer(32)])).toBe('invalid');
+    const count = vi.fn((_bytes: number, stores?: ReadonlySet<ArrayBuffer>) => stores?.has(store));
+    expect(inspectFlowPayload(payload, [store], count)).toBe('ok');
+    expect(count).toHaveBeenCalledWith(32 + 2 + 2, new Set([store]));
+    expect(count).toHaveReturnedWith(true);
+    expect(view.byteOffset).toBe(4);
+    expect(store.byteLength).toBe(32);
+  });
+
+  it('keeps encounter order across aliases and transfer subsets', () => {
+    const a = new ArrayBuffer(1);
+    const b = new ArrayBuffer(2);
+    const c = new ArrayBuffer(3);
+    const payload = [a, b, new Uint8Array(b), c, a];
+    for (const list of [[b], [c, a], [b, a, c]]) {
+      const count = vi.fn((_bytes: number, stores?: ReadonlySet<ArrayBuffer>) => Array.from(stores ?? []));
+      expect(inspectFlowPayload(payload, list, count)).toBe('ok');
+      expect(count).toHaveBeenCalledWith(6 + 2 + 4, new Set([a, b, c]));
+      expect(count).toHaveReturnedWith([a, b, c]);
+    }
+    const count = vi.fn();
+    for (const list of [[b, b], [c, b, c], [c, a, new ArrayBuffer(2)]]) {
+      expect(inspectFlowPayload(payload, list, count)).toBe('invalid');
+    }
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it('requires an array and reads the transfer count once', () => {
+    const a = new ArrayBuffer(1);
+    const b = new ArrayBuffer(2);
+    expect(Reflect.apply(inspectFlowPayload, null, [a, new Set([a])])).toBe('invalid');
+    let reads = 0;
+    const list = new Proxy([b, a], {
+      get(target, key) {
+        if (key === 'length' && ++reads > 1) throw new Error('transfer count changed');
+        return Reflect.get(target, key);
+      },
+    });
+    expect(inspectFlowPayload([a, b], list)).toBe('ok');
+    expect(reads).toBe(1);
+    for (const length of [-1, 0.5, NaN, Infinity]) {
+      const malformed = new Proxy([a], {
+        get: (target, key) => key === 'length' ? length : Reflect.get(target, key),
+      });
+      expect(inspectFlowPayload([a, b], malformed)).toBe('invalid');
+    }
+  });
+
+  it('detects cycles below the root while counting each repeated branch', () => {
+    const leaf = { value: '🌱' };
+    const branch = { leaf };
+    const payload = [branch, [leaf, branch], branch, leaf];
+    const count = vi.fn();
+    expect(inspectFlowPayload(payload, undefined, count)).toBe('ok');
+    expect(count).toHaveBeenCalledWith(new TextEncoder().encode(JSON.stringify(payload)).length, undefined);
+    const loop: unknown[] = [];
+    loop.push({ next: [loop] });
+    expect(inspectFlowPayload({ nested: { loop } })).toBe('invalid');
+  });
+
   it('checks intrinsic view and store brands even with shadowed properties', () => {
     const a = new ArrayBuffer(64);
     const view = new Float32Array(a, 4, 4);

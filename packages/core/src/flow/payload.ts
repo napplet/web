@@ -20,7 +20,8 @@ export function inspectFlowPayload(
   let bytes = 0;
   let remaining = maxNodes;
   let overloaded = false;
-  let ancestors: Set<object> | undefined;
+  let ancestors: Record<number, object> | undefined;
+  let firstStore: ArrayBuffer | undefined;
   let stores: Set<ArrayBuffer> | undefined;
 
   function charge(count: number): boolean {
@@ -29,22 +30,23 @@ export function inspectFlowPayload(
     return !overloaded;
   }
 
-  // Include JSON quotes, escapes and UTF-8 bytes without materializing a second string.
-  function text(s: string): boolean {
-    if (!charge(2 + s.length)) return false;
+  // Count UTF-8 bytes and JSON escapes in place. Keys also pay for the colon.
+  function text(s: string, overhead = 2): boolean {
+    let size = overhead + s.length;
+    if (size > maxBytes - bytes) return charge(size);
     for (let i = 0; i < s.length; i++) {
       const c = s.charCodeAt(i);
-      if (c === 34 || c === 92) bytes++;
-      else if (c < 32) bytes += c === 8 || c === 9 || c === 10 || c === 12 || c === 13 ? 1 : 5;
+      if (c === 34 || c === 92) size++;
+      else if (c < 32) size += c === 8 || c === 9 || c === 10 || c === 12 || c === 13 ? 1 : 5;
       else if (c >= 0xd800 && c <= 0xdfff) {
         const next = s.charCodeAt(i + 1);
         if (c < 0xdc00 && next >= 0xdc00 && next <= 0xdfff) {
-          bytes += 2;
+          size += 2;
           i++;
-        } else bytes += 5;
-      } else if (c >= 0x80) bytes += c < 0x800 ? 1 : 2;
+        } else size += 5;
+      } else if (c >= 0x80) size += c < 0x800 ? 1 : 2;
     }
-    return charge(0);
+    return charge(size);
   }
 
   function binary(item: object): boolean {
@@ -53,11 +55,13 @@ export function inspectFlowPayload(
     const buffer: ArrayBuffer = ArrayBuffer.isView(item)
       ? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(Uint8Array.prototype), 'buffer')!.get!.call(item)
       : item;
-    if (stores?.has(buffer)) return true;
+    if (firstStore && (firstStore === buffer || stores?.has(buffer))) return true;
     const size = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'byteLength')!.get!.call(buffer);
     if (Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, 'resizable')?.get?.call(buffer)) return false;
     if (size === 0) new Uint8Array(buffer, 0, 0); // Detached stores also report zero.
-    (stores ??= new Set()).add(buffer);
+    // Allocate a set only for a second distinct store or a successful report.
+    if (!firstStore) firstStore = buffer;
+    else (stores ??= new Set<ArrayBuffer>().add(firstStore)).add(buffer);
     return charge(size);
   }
 
@@ -73,7 +77,7 @@ export function inspectFlowPayload(
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i];
       if (typeof key !== 'string') return false;
-      if (list ? key !== String(i) : !text(key) || !charge(1)) return false;
+      if (list ? key !== String(i) : !text(key, 3)) return false;
       const field = Object.getOwnPropertyDescriptor(item, key);
       if (!field?.enumerable || !Object.hasOwn(field, 'value') || !visit(field.value, depth + 1)) return false;
     }
@@ -98,26 +102,38 @@ export function inspectFlowPayload(
       if (Object.getPrototypeOf(prototype) !== null || typeof ctor !== 'function'
         || Function.prototype.toString.call(ctor) !== Function.prototype.toString.call(Object)) return binary(item);
     }
-    if (ancestors?.has(item)) return false;
-    (ancestors ??= new Set()).add(item);
-    const ok = fields(item, depth);
-    ancestors.delete(item);
-    return ok;
+    // Root identity is already available. Only entries above the current depth
+    // are ancestors, so siblings can share references without popping a stack.
+    if (depth === 0) return fields(item, depth);
+    if (item === value) return false;
+    const path = ancestors ??= Object.create(null) as Record<number, object>;
+    for (let i = 1; i < depth; i++) {
+      if (item === path[i]) return false;
+    }
+    path[depth] = item;
+    return fields(item, depth);
+  }
+
+  function validTransfer(list: readonly ArrayBuffer[]): boolean {
+    if (!Array.isArray(list)) return false;
+    const length = list.length;
+    if (length === 0) return true;
+    if (!stores) return length === 1 && firstStore !== undefined && list[0] === firstStore;
+    if (!Number.isSafeInteger(length) || length < 0 || length > stores.size) return false;
+    if (length === 1) return stores.has(list[0]);
+    const listed = new Set<ArrayBuffer>();
+    for (let i = 0; i < length; i++) {
+      const store = list[i];
+      if (!stores.has(store) || listed.has(store)) return false;
+      listed.add(store);
+    }
+    return true;
   }
 
   try {
     if (!visit(value, 0)) return overloaded ? 'overloaded' : 'invalid';
-    if (transfer !== undefined) {
-      if (!Array.isArray(transfer) || transfer.length > (stores?.size ?? 0)) return 'invalid';
-      if (transfer.length > 0) {
-        const listed = new Set<ArrayBuffer>();
-        for (let i = 0; i < transfer.length; i++) {
-          const store = transfer[i];
-          if (!stores?.has(store) || listed.has(store)) return 'invalid';
-          listed.add(store);
-        }
-      }
-    }
+    if (transfer !== undefined && !validTransfer(transfer)) return 'invalid';
+    if (onBytes && firstStore && !stores) stores = new Set<ArrayBuffer>().add(firstStore);
   } catch {
     // Invalid view brands, detached stores and inaccessible descriptors.
     return 'invalid';
