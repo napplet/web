@@ -260,16 +260,45 @@ function deliver(flow: Processor, message: Envelope): void {
 // task, including microtasks. During that task touch only captured intrinsics,
 // own linked-list fields and the trusted scheduler. The shell bounds bytes
 // before posting. Payload inspection and guest callbacks run in the next task.
-function defer(schedule: FlowScheduler, consume: (message: unknown) => void, overload: (id: string, opening: boolean) => void) {
+function defer(
+  schedule: FlowScheduler,
+  consume: (message: unknown) => void,
+  overload: (id: string, reason?: FlowCloseReason) => void,
+  known: (flowId: string) => boolean,
+) {
   type Packet = { message: unknown; next: Packet | undefined };
   let head: Packet | undefined;
   let tail: Packet | undefined;
   let count = 0;
+  let closed = 0;
   let excess = 0;
   const create = Object.create;
-  let overflow: Record<string, boolean> = create(null);
+  let terminals: Record<string, FlowCloseReason> = create(null);
+  let requests: Record<string, true> = create(null);
+  let overflow: Record<string, true> = create(null);
   const own = Object.getOwnPropertyDescriptor;
+
+  function closeReason(message: object): FlowCloseReason | undefined {
+    const reason = own(message, 'reason')?.value;
+    return reason === 'closed' || reason === 'revoked' || reason === 'invalid'
+      || reason === 'overloaded' || reason === 'failed' ? reason : undefined;
+  }
+
+  function queuedOpening(flowId: string): boolean {
+    let item = head;
+    while (item) {
+      const { message } = item;
+      if (message && typeof message === 'object'
+        && own(message, 'flowId')?.value === flowId
+        && own(message, 'type')?.value === 'flow.opened') return true;
+      item = item.next;
+    }
+    return false;
+  }
+
   function drain(): void {
+    const terminal = terminals;
+    const requested = requests;
     const rejected = overflow;
     let item = head;
     reset();
@@ -277,15 +306,18 @@ function defer(schedule: FlowScheduler, consume: (message: unknown) => void, ove
       const { message } = item;
       if (message && typeof message === 'object') {
         const { flowId, type } = message as Envelope;
-        if (typeof flowId !== 'string' || rejected[flowId] === undefined || type === 'flow.opened') consume(message);
+        if (typeof flowId !== 'string' || terminal[flowId] === undefined || type === 'flow.opened') consume(message);
       }
       item = item.next;
     }
-    for (const id of Object.keys(rejected)) overload(id, rejected[id]!);
+    for (const id of Object.keys(terminal)) overload(id, terminal[id]!, requested[id] === true);
+    for (const id of Object.keys(rejected)) overload(id);
   }
   function reset(): void {
     head = tail = undefined;
-    count = excess = 0;
+    count = closed = excess = 0;
+    terminals = create(null);
+    requests = create(null);
     overflow = create(null);
   }
   function receive(message: unknown): void {
@@ -295,8 +327,24 @@ function defer(schedule: FlowScheduler, consume: (message: unknown) => void, ove
       && type !== 'flow.closed' && type !== 'flow.close' && type !== 'flow.pull.result') return;
     if (count >= 1024) {
       const id = own(message, 'flowId')?.value;
-      if (typeof id === 'string' && id.length > 0 && overflow[id] === undefined && excess < 256) {
-        overflow[id] = type === 'flow.opened';
+      if (typeof id !== 'string' || id.length === 0) return;
+      const reason = type === 'flow.closed' ? closeReason(message) : undefined;
+      if (terminals[id] !== undefined) {
+        if (reason) {
+          terminals[id] = reason;
+          delete requests[id];
+        }
+      } else if (overflow[id] !== undefined) {
+        if (reason) {
+          delete overflow[id];
+          excess--;
+        }
+      } else if (closed < 256 && (known(id) || queuedOpening(id))) {
+        terminals[id] = reason ?? 'overloaded';
+        if (!reason) requests[id] = true;
+        closed++;
+      } else if (type === 'flow.opened' && excess < 256) {
+        overflow[id] = true;
         excess++;
       }
       return;
@@ -314,6 +362,7 @@ function bindFlow(post: FlowPost, schedule: FlowScheduler | undefined, parts: ty
   const queue = { bytes: 0 };
   const opened = parts.events<FlowHandle>(queue);
   const live = new Map<string, Processor>();
+  const known = Map.prototype.has.bind(live);
   let disposed = false;
 
   function requestClose(flowId: string): void {
@@ -341,13 +390,13 @@ function bindFlow(post: FlowPost, schedule: FlowScheduler | undefined, parts: ty
     }
     parts.open(session, { flowId, format, capacity, ticksPerSecond });
   }
-  function overload(id: string, opening: boolean): void {
+  function overload(id: string, reason?: FlowCloseReason, request = reason === undefined): void {
     if (disposed) return;
     const flow = live.get(id);
-    if (flow) flow.finish('overloaded', true);
-    else if (opening) requestClose(id);
+    if (flow) flow.finish(reason ?? 'overloaded', request);
+    else if (request) requestClose(id);
   }
-  const tasks = schedule && parts.defer(schedule, consume, overload);
+  const tasks = schedule && parts.defer(schedule, consume, overload, known);
   function receive(message: unknown): void {
     if (disposed) return;
     if (tasks) tasks.receive(message);

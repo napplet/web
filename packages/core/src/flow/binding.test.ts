@@ -1,7 +1,7 @@
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
 import { createFlow, flowBindingSource } from './binding.js';
-import type { FlowHandle, FlowOutboundMessage, FlowPost, FlowPull } from './types.js';
+import type { FlowBinding, FlowCloseReason, FlowHandle, FlowOutboundMessage, FlowPost, FlowPull, FlowScheduler } from './types.js';
 
 const opened = { type: 'flow.opened', flowId: 'v', format: 'example.thumbnail', ticksPerSecond: 25, capacity: 2 };
 const pull = { type: 'flow.pull', flowId: 'v', id: 'a', start: 20, length: 1, payload: null };
@@ -330,6 +330,51 @@ describe('private-port task isolation', () => {
       })()
     `);
     expect(context).toEqual(['v']);
+  });
+
+  it.each([
+    ['createFlow', createFlow],
+    ['flowBindingSource', (post: FlowPost, schedule?: FlowScheduler) => {
+      const factory: typeof createFlow = runInNewContext(flowBindingSource());
+      return factory(post, schedule);
+    }],
+  ] as const)('retires saturated deferred flows without losing terminals through %s', (_name, factory) => {
+    let drain!: () => void;
+    const sent: FlowOutboundMessage[] = [];
+    const binding: FlowBinding = factory(message => { sent.push(message); }, task => { drain = task; });
+    const closed = new Map<string, FlowCloseReason[]>();
+    const signals = vi.fn();
+    binding.api.onOpened(flow => {
+      const reasons: FlowCloseReason[] = [];
+      closed.set(flow.flowId, reasons);
+      flow.onClosed(reason => { reasons.push(reason); });
+      flow.onSignal(signals);
+    });
+
+    for (let index = 0; index < 256; index++) {
+      const flowId = String(index);
+      binding.receive({ ...opened, flowId });
+      for (let signalIndex = 0; signalIndex < 3; signalIndex++) {
+        binding.receive({ ...signal, flowId, payload: signalIndex });
+      }
+    }
+    for (let index = 0; index < 256; index++) {
+      binding.receive({ type: 'flow.closed', flowId: String(index), reason: 'revoked' });
+    }
+    for (let index = 0; index < 512; index++) {
+      const flowId = `overflow-${index}`;
+      binding.receive({ ...opened, flowId });
+      binding.receive({ type: 'flow.closed', flowId, reason: 'revoked' });
+    }
+    binding.receive({ ...opened, flowId: 'undeliverable' });
+    drain();
+
+    expect(closed.size).toBe(256);
+    for (let index = 0; index < 256; index++) {
+      expect(closed.get(String(index))).toEqual(['revoked']);
+    }
+    expect(signals).not.toHaveBeenCalled();
+    expect(sent).toEqual([{ type: 'flow.close', flowId: 'undeliverable' }]);
   });
 });
 
