@@ -31,7 +31,20 @@ export function bindFlowTransport(
   const getter = typeof MessageEvent !== 'undefined' && own(MessageEvent.prototype, 'data')?.get;
   const read = getter && Function.prototype.call.bind(getter);
   const startsWith = Function.prototype.call.bind(String.prototype.startsWith);
+  const listen = typeof port.addEventListener === 'function' ? port.addEventListener.bind(port) : undefined;
   let binding: FlowBinding | undefined;
+  let closed = false;
+
+  function retire(): void {
+    const previous = binding;
+    closed = true;
+    if (!previous) return;
+    schedule(() => {
+      if (binding !== previous) return;
+      binding = undefined;
+      previous.dispose();
+    });
+  }
 
   port.onmessage = event => {
     const field = own(event, 'data');
@@ -42,6 +55,8 @@ export function bindFlowTransport(
     if (startsWith(type, 'flow.')) binding?.receive(message);
     else dispatch(message);
   };
+  port.onmessageerror = retire;
+  listen?.('close', retire);
 
   return enabled => {
     if (!enabled) {
@@ -50,6 +65,7 @@ export function bindFlowTransport(
       previous?.dispose();
       return undefined;
     }
+    if (closed) return undefined;
     // A native post is the single snapshot or ownership move. A retry through
     // generic proxy normalization would change the value or move it twice.
     binding ??= createFlow((message, transfer) => {

@@ -83,3 +83,46 @@ it('captures the task scheduler at connection time and leaves other domains on t
   off();
   installFlowShim(false);
 });
+
+it('retires FLOW asynchronously on private-port failure without interrupting other domains', () => {
+  const tasks: Array<() => void> = [];
+  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); } });
+  const shell = installFakeShell();
+  const reasons = vi.fn();
+  const otherDomain = vi.fn();
+  const api = installFlowShim(true)!;
+  const off = onShellMessage(otherDomain);
+  api.onOpened(flow => { flow.onClosed(reasons); });
+
+  shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
+  shell.deliver({ type: 'flow.closed', flowId: 'v', reason: 'revoked' });
+  shell.fail();
+  shell.deliver({ type: 'theme.changed', theme: {} });
+  shell.close();
+
+  expect(reasons).not.toHaveBeenCalled();
+  expect(installFlowShim(true)).toBeUndefined();
+  expect(otherDomain).toHaveBeenCalledExactlyOnceWith({ type: 'theme.changed', theme: {} });
+  for (const task of tasks) task();
+  expect(reasons).toHaveBeenCalledExactlyOnceWith('revoked');
+  expect(installFlowShim(false)).toBeUndefined();
+  off();
+});
+
+it('retires FLOW asynchronously when the private port closes', () => {
+  const tasks: Array<() => void> = [];
+  vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); } });
+  const shell = installFakeShell();
+  const reasons = vi.fn();
+  const api = installFlowShim(true)!;
+  api.onOpened(flow => { flow.onClosed(reasons); });
+
+  shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
+  shell.close();
+
+  expect(reasons).not.toHaveBeenCalled();
+  for (const task of tasks) task();
+  expect(reasons).toHaveBeenCalledExactlyOnceWith('revoked');
+  expect(installFlowShim(true)).toBeUndefined();
+  expect(installFlowShim(false)).toBeUndefined();
+});

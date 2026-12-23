@@ -4,11 +4,15 @@
 import { vi } from 'vitest';
 
 type Listener = (event: { data: unknown }) => void;
+type FailureListener = () => void;
 
 class FakePort {
   other: FakePort | null = null;
   onmessage: Listener | null = null;
+  onmessageerror: FailureListener | null = null;
+  onclose: FailureListener | null = null;
   closed = false;
+  private readonly listeners = new Map<string, FailureListener[]>();
 
   postMessage(data: unknown): void {
     if (this.closed) return;
@@ -19,8 +23,20 @@ class FakePort {
 
   start(): void {}
 
+  addEventListener(type: string, listener: FailureListener): void {
+    const listeners = this.listeners.get(type) ?? [];
+    listeners.push(listener);
+    this.listeners.set(type, listeners);
+  }
+
+  fail(): void {
+    this.other?.onmessageerror?.();
+  }
+
   close(): void {
     this.closed = true;
+    this.other?.onclose?.();
+    for (const listener of this.other?.listeners.get('close') ?? []) listener();
   }
 }
 
@@ -46,6 +62,10 @@ export interface FakeShell {
   last(): Record<string, unknown> | undefined;
   /** Deliver a shell -> napplet envelope over the port, synchronously. */
   deliver(message: unknown): void;
+  /** Signal an unparseable private-port message to the napplet endpoint. */
+  fail(): void;
+  /** Close the shell end of the private port. */
+  close(): void;
   /** Run `listener` synchronously for each envelope the napplet sends (e.g. to reply in-line). */
   onSend(listener: (message: Record<string, unknown>) => void): void;
 }
@@ -117,6 +137,14 @@ export function installFakeShell(windowExtras: Record<string, unknown> = {}): Fa
     deliver(message) {
       if (!shellPort) throw new Error('fake shell: no napplet.hello port has been handed over yet');
       shellPort.postMessage(message);
+    },
+    fail() {
+      if (!shellPort) throw new Error('fake shell: no napplet.hello port has been handed over yet');
+      shellPort.fail();
+    },
+    close() {
+      if (!shellPort) throw new Error('fake shell: no napplet.hello port has been handed over yet');
+      shellPort.close();
     },
     onSend(listener) {
       state.onSend.push(listener);
