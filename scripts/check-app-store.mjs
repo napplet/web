@@ -34,10 +34,14 @@ const [negentropyRelay] = config.relays;
 const browser = await chromium.launch();
 const errors = [];
 
-/** Serve saved profile pictures from a routed 1×1 PNG: the origins come from the snapshot, so nothing is pinned and no real avatar host is contacted. */
-async function routeProfilePictures(page) {
+/** Serve a local 1×1 PNG for saved profile pictures and, on the no-JS page, all external images. */
+async function routeProfilePictures(page, { allExternalImages = false } = {}) {
   const origins = new Set((snapshot.profiles ?? []).flatMap(event => { try { return [new URL(JSON.parse(event.content).picture).origin]; } catch { return []; } }));
-  await page.route(url => origins.has(url.origin), route => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') }));
+  const localOrigin = new URL(base).origin;
+  await page.route(url => allExternalImages ? url.origin !== localOrigin : origins.has(url.origin), route => {
+    if (allExternalImages && route.request().resourceType() !== 'image') return route.fallback();
+    return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64') });
+  });
 }
 
 /** Serve deterministic NIP-11 documents: the first configured relay advertises NIP-77, the others do not. */
@@ -240,8 +244,8 @@ try {
     await mobile.close();
   }
   const noJs = await browser.newPage({ javaScriptEnabled: false });
-  // Without scripting, Chromium loads every lazy image eagerly, so the whole collection's avatars must come from the route.
-  await routeProfilePictures(noJs);
+  // Without scripting, Chromium eagerly loads every avatar, listing image and icon.
+  await routeProfilePictures(noJs, { allExternalImages: true });
   await noJs.goto(`${base}/apps/`);
   assert.equal(await noJs.locator('[data-launch]').count(), apps.length);
   assert.ok(await noJs.locator('#discovered-grid a').count() > 20);
