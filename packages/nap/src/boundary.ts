@@ -12,12 +12,14 @@
  * The port lives only in this module's closure and is never exported. NAP shims
  * send through {@link postToShell} and receive through {@link onShellMessage};
  * outbound sends go through @napplet/core's clone-safe chokepoint
- * (napplet/web#67).
+ * (napplet/web#67). FLOW uses one native post on this same port for the Web
+ * projection's single-recipient transfers (napplet/naps#166).
  *
  * @module
  */
 
-import { sendPortEnvelope } from '@napplet/core';
+import { sendPortEnvelope, type FlowApi } from '@napplet/core';
+import { bindFlowTransport } from './flow/transport.js';
 
 /** The NIP-5D handoff message type. */
 export const NAPPLET_HELLO = 'napplet.hello';
@@ -29,23 +31,22 @@ interface Connection {
   /** The window the connection was made in. A realm has one; tests swap it. */
   realm: object;
   port: MessagePort;
+  configureFlow: (enabled: boolean) => FlowApi | undefined;
 }
 
 let connection: Connection | null = null;
 const listeners = new Set<(message: ShellMessage) => void>();
 
-function dispatch(event: MessageEvent): void {
-  const message = event.data;
-  if (typeof message !== 'object' || message === null || typeof message.type !== 'string') return;
-  for (const listener of listeners) listener(message as ShellMessage);
+function dispatch(message: ShellMessage): void {
+  for (const listener of listeners) listener(message);
 }
 
 function ensureConnection(): Connection {
   if (connection?.realm === window) return connection;
+  connection?.configureFlow(false);
   const channel = new MessageChannel();
   const port = channel.port1;
-  port.onmessage = dispatch;
-  connection = { realm: window, port };
+  connection = { realm: window, port, configureFlow: bindFlowTransport(port, dispatch) };
   window.parent.postMessage({ type: NAPPLET_HELLO }, '*', [channel.port2]);
   return connection;
 }
@@ -98,4 +99,15 @@ export function onShellMessage(listener: (message: ShellMessage) => void): () =>
   return () => {
     listeners.delete(listener);
   };
+}
+
+/**
+ * Set the processor grant on the current document's single private connection.
+ * @param enabled - Whether the runtime has granted the flow domain.
+ * @returns The API for the granted domain, or undefined after revocation.
+ * @example
+ * const api = installFlowShim(domains.has('flow'));
+ */
+export function installFlowShim(enabled: boolean): FlowApi | undefined {
+  return ensureConnection().configureFlow(enabled);
 }

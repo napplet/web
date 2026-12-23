@@ -47,3 +47,4 @@ export { catalog } from './catalog.js';
 export { torrent } from './torrent.js';
 
 export { soulseek } from './soulseek.js';
+export { flow } from './flow.js';

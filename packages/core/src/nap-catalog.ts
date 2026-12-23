@@ -222,6 +222,12 @@ export const NAP_IMPLEMENTATIONS: Readonly<Record<NapDomain, NapImplementationMe
     rationale: "Binding, validator, and real-iframe tests run against a reference shell without a torrent engine; live transfer, seeding, and content verification behavior are unproven.",
     evidence: ["packages/nap/src/torrent/shim.test.ts", "packages/conformance/src/validators/torrent.test.ts", "packages/conformance-cli/src/browser.test.ts"],
   },
+  flow: {
+    proposal: { url: "https://github.com/napplet/naps/pull/170", status: "draft", checkedAt: "2026-12-23" },
+    maturity: "exploratory",
+    rationale: "The processor binding covers interval, cancellation, isolation and transfer behavior. The draft and its Web projection prerequisite remain under review.",
+    evidence: ["packages/core/src/flow/binding.test.ts", "packages/core/src/flow/payload.test.ts", "packages/shim/src/flow.test.ts"],
+  },
   soulseek: {
     proposal: { url: "https://github.com/napplet/naps/pull/135", status: "in-review", checkedAt: "2026-11-09" },
     maturity: "exploratory",

@@ -108,3 +108,11 @@ NAP-TORRENT validation checks the transfer request schemas and rejects result or
 ## Soulseek conformance scope
 
 NAP-SOULSEEK validation checks the fourteen request schemas (exact API-row parameters, nonempty text, canonical decimal offsets, positive page and read bounds, handle kinds) and rejects result envelopes emitted by napplets, following the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135). The reference shell is a deterministic mock: an online account with one canned peer sharing three small text files, queries that settle on the next `results` poll, transfers that complete on the next `status` or `transfers` poll, bounded base64 reads, `canSave: false`, endpoint-scoped handles, and request-id replay. It returns typed failures rather than fabricated success. Passing mock conformance does not prove live Soulseek interoperability, consent prompts, storage isolation, or export; test those in a SOULSEEK-capable host.
+
+## FLOW fixture
+
+The [NAP-FLOW draft](https://github.com/napplet/naps/pull/170) depends on the [Web transfer proposal](https://github.com/napplet/naps/pull/166). Binary FLOW support is experimental while the [NIP-5D wire text](https://github.com/nostr-protocol/nips/pull/2303) specifies JSON objects. The envelope validator checks guest-emittable signals, results and closes. It accepts explicit null payloads and distinguishes an absent result from a failed result.
+
+For an offline test, register an authenticated endpoint with `flow` enabled. Call `shell.openFlow(endpoint.id, { format, ticksPerSecond, capacity }, consumer)`. Supply `onResult`, `onSignal` and `onClosed` on the consumer. A successful offer returns a controller with `pull`, `signal`, `cancel`, `outstanding` and `close`. Drain shell work with `shell.takeDeliveries(endpoint.id)` and pass processor traffic back through `shell.handleFrom(endpoint, message)`. Deliver any terminal responses it returns to the same processor.
+
+The fixture records control metadata for live FLOW traffic, omits application payloads and discards stale results before inspecting their output. It treats nested requests, URLs and errors as data. The fixture verifies local behavior under the supplied registration and grants. Artifact verification and user consent belong to the embedding shell.

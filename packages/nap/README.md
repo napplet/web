@@ -1,6 +1,6 @@
 # @napplet/nap
 
-> Every active napplet NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, serial, fs, common, dm, shell, gamepad, llm, blossom, catalog, torrent, soulseek) as layered subpath exports. The package name remains `@napplet/nap` for compatibility.
+> Every active napplet NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, serial, fs, common, dm, shell, gamepad, llm, blossom, catalog, torrent, soulseek, flow) as layered subpath exports. The package name remains `@napplet/nap` for compatibility.
 
 NAP proposal status and shipped implementation maturity are separate. All capabilities can change. Inspect `NAP_IMPLEMENTATIONS` from `@napplet/core` and use `selectNapDomains` for local host opt-in policy. See [maturity and opt-in guidance](https://napplet.run/docs/naps/maturity.html).
 
@@ -90,6 +90,7 @@ Each domain is an independent subpath. Barrel imports bundle types + shim instal
 | serial | `@napplet/nap/serial` | `@napplet/nap/serial/types` | `@napplet/nap/serial/shim` | `@napplet/nap/serial/sdk` | Runtime-mediated serial device access — `open`/`write`/`close`/`onEvent`; shell owns permissions, port handles, streams, and lifecycle |
 | fs | `@napplet/nap/fs` | `@napplet/nap/fs/types` | `@napplet/nap/fs/shim` | `@napplet/nap/fs/sdk` | Shell-mediated virtual filesystem access — `info`/`pickFile`/`pickFiles`/`pickDirectory`/`pickSaveFile`/`stat`/`list`/`read`/`write`/`mkdir`/`remove`/`move`/`watch`/`unwatch`/`onChanged`; runtime owns host paths, mounts, backing store, policy, and authorization. Byte payloads use standard padded base64 text on the JSON wire |
 | llm | `@napplet/nap/llm` | `@napplet/nap/llm/types` | `@napplet/nap/llm/shim` | `@napplet/nap/llm/sdk` | User-selected, runtime-mediated language model inference — `select`/`describe`/`generate`/`cancel`; generations are stateless, may stream ordered `llm.delta` text, and expose `requestId`; shell owns connections, credentials, consent, and provider access |
+| flow | `@napplet/nap/flow` | `@napplet/nap/flow/types` | `@napplet/nap/flow/shim` | `@napplet/nap/flow/sdk` | Clocked local processing, cancellation and ownership transfer |
 | soulseek | `@napplet/nap/soulseek` | `@napplet/nap/soulseek/types` | `@napplet/nap/soulseek/shim` | `@napplet/nap/soulseek/sdk` | Runtime-mediated Soulseek discovery and downloads — `info`/`search`/`browse`/`results`/`stop`/`download`/`transfers`/`status`/`pause`/`resume`/`cancel`/`read`/`save`/`release`; shell owns the account, peers, storage, content disclosure, and saving. Byte counts are canonical decimal text |
 | dm | `@napplet/nap/dm` | `@napplet/nap/dm/types` | `@napplet/nap/dm/shim` | `@napplet/nap/dm/sdk` | Runtime-mediated direct messages — `status`/`conversations`/`messages`/`send`/`subscribe`/`unsubscribe`/`onMessage`; shell owns signing, encryption, relay routing, storage, and policy |
 | catalog | `@napplet/nap/catalog` | `@napplet/nap/catalog/types` | `@napplet/nap/catalog/shim` | `@napplet/nap/catalog/sdk` | Read-only available napplets and current handler selectors |
@@ -237,7 +238,7 @@ import { mediaCreateSession } from '@napplet/nap/media/sdk';
 import type { MediaNapMessage } from '@napplet/nap/media/types';
 ```
 
-Domain barrels are also available at `@napplet/nap/relay`, `@napplet/nap/storage`, `@napplet/nap/inc`, `@napplet/nap/keys`, `@napplet/nap/theme`, `@napplet/nap/media`, `@napplet/nap/notify`, `@napplet/nap/identity`, `@napplet/nap/config`, `@napplet/nap/resource`, `@napplet/nap/cvm`, `@napplet/nap/outbox`, `@napplet/nap/upload`, `@napplet/nap/intent`, `@napplet/nap/ble`, `@napplet/nap/webrtc`, `@napplet/nap/link`, `@napplet/nap/count`, `@napplet/nap/lists`, `@napplet/nap/common`, `@napplet/nap/serial`, `@napplet/nap/fs`, `@napplet/nap/dm`, `@napplet/nap/shell`, `@napplet/nap/gamepad`, `@napplet/nap/llm`, `@napplet/nap/catalog`, and `@napplet/nap/soulseek`.
+Domain barrels are also available at `@napplet/nap/relay`, `@napplet/nap/storage`, `@napplet/nap/inc`, `@napplet/nap/keys`, `@napplet/nap/theme`, `@napplet/nap/media`, `@napplet/nap/notify`, `@napplet/nap/identity`, `@napplet/nap/config`, `@napplet/nap/resource`, `@napplet/nap/cvm`, `@napplet/nap/outbox`, `@napplet/nap/upload`, `@napplet/nap/intent`, `@napplet/nap/ble`, `@napplet/nap/webrtc`, `@napplet/nap/link`, `@napplet/nap/count`, `@napplet/nap/lists`, `@napplet/nap/common`, `@napplet/nap/serial`, `@napplet/nap/fs`, `@napplet/nap/dm`, `@napplet/nap/shell`, `@napplet/nap/gamepad`, `@napplet/nap/llm`, `@napplet/nap/catalog`, `@napplet/nap/soulseek`, and `@napplet/nap/flow`.
 
 ## Optional Peer Dependency
 
@@ -346,3 +347,7 @@ The [NAP-CATALOG draft](https://github.com/napplet/naps/pull/95) is available at
 ### Runtime-mediated Soulseek
 
 `@napplet/nap/soulseek` provides the barrel, `types`, `shim`, and `sdk` subpaths for all 14 NAP-SOULSEEK operations. SDK helpers use the `soulseek` prefix, such as `soulseekSearch`, `soulseekResults`, and `soulseekRead`; `isSoulseekFailure` recognizes rejections that carry a specification error code, and `SOULSEEK_ERROR_CODES` lists the closed set. Search and browse acknowledgments mean admission, not completion; `download` admits a transfer against a frozen file handle the runtime issued. Handles are endpoint-scoped and never survive a reload. This non-normative guidance defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Clocked processors
+
+The [reviewed experimental NAP-FLOW text](https://github.com/napplet/naps/blob/6a8139cd/naps/NAP-FLOW.md) uses the [proposed Web transfer rules](https://github.com/napplet/naps/pull/166). Import `flowOnOpened` from `@napplet/nap/flow/sdk` for the current processor binding. The `types` entry exports `FlowHandle`, `FlowValue` and the seven message shapes. Runtime authors can use `@napplet/nap/flow/shim` to bind a processor to an existing private transport. Deferred work is bounded and closes reliably on exhaustion; private-transport loss retires only that FLOW binding on a scheduled task. Each flow has one authorized processor. Passing a value to another processor requires a new pull on that processor's flow.

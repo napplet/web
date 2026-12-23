@@ -76,14 +76,14 @@ interface RelaySubscribe extends NappletMessage {
 }
 ```
 
-The `type` field domain prefix (`relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `shell`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`) routes messages to the correct NAP handler via `dispatch()`.
+The `type` field domain prefix (`relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `shell`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`, `flow`) routes messages to the correct NAP handler via `dispatch()`.
 
 #### `NapDomain`
 
 String literal union of the NAP capability domains.
 
 ```ts
-type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek';
+type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek' | 'flow';
 ```
 
 | Domain    | Scope                                    |
@@ -113,6 +113,7 @@ type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | '
 | `dm`  | Runtime-mediated direct messages |
 | `llm` | User-selected, runtime-mediated language model inference |
 | `torrent` | Runtime-owned torrent transfers and verified content access |
+| `flow` | Shell-driven, offline work on a clock |
 | `soulseek` | Runtime-mediated Soulseek discovery and downloads |
 
 #### `NAP_DOMAINS`
@@ -120,7 +121,7 @@ type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | '
 Runtime constant array of all NAP domain strings. Useful for iteration and validation.
 
 ```ts
-const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek'];
+const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek', 'flow'];
 
 for (const domain of NAP_DOMAINS) {
   console.log(`Checking support for: ${domain}`);
@@ -462,3 +463,21 @@ This non-normative type guide follows the [NAP-NAVIGATION draft](https://github.
 ### Soulseek types
 
 `SoulseekApi`, the Soulseek records (`SoulseekInfo`, `SoulseekQuery`, `SoulseekFile`, `SoulseekQueryPage`, `SoulseekTransfer`, `SoulseekChunk`, `SoulseekFailure`), and the `soulseek` domain describe the optional `NappletGlobal.soulseek` binding. Byte counts are canonical decimal text and failures use the closed `SoulseekErrorCode` set. This non-normative type guide defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Clocked dataflow
+
+The [reviewed experimental NAP-FLOW text](https://github.com/napplet/naps/blob/6a8139cd/naps/NAP-FLOW.md) uses the [Web projection's payload and transfer proposal](https://github.com/napplet/naps/pull/166). Current [NIP-5D wording](https://github.com/nostr-protocol/nips/pull/2303) still specifies JSON objects, so this binary binding remains experimental rather than shipped protocol. `FlowHandle` identifies an authorized processor and its clock. A processor can reply out of order, explicitly fail one pull and observe a cancellation. A successful local send reports acceptance by the binding. It provides no receipt from the remote endpoint.
+
+For an existing [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) prelude, `createFlow(post, schedule?)` accepts a synchronous sender on its authenticated private transport. Expose only `binding.api` as `window.napplet.flow`. Pass authenticated deliveries to `binding.receive(message)` in order. When dispatching from a port event, supply a trusted task scheduler captured before guest code starts. A microtask still lets a guest callback recover the carrier from `window.event`. The deferred queue holds at most 1,024 envelopes and drains on one scheduled task. Terminal traffic for retained flows is preserved through exhaustion; a new opening that cannot be retained receives one close request unless it closes before drain. The shell must bound bytes before posting. Omit the scheduler only if dispatch already happens outside the port event task. On replacement, revocation, or private-transport loss, retire the binding through that scheduler. Never expose the sender, receiver or a port to guest code. The sender must preserve structured values, pass any supplied transfer list to the sole recipient and return false on local refusal. A transport exception ends the flow.
+
+`inspectFlowPayload(payload, transfer?, onBytes?)` checks the FLOW value profile without cloning or detaching anything. All operations are local, including format selection. URLs and operation-shaped records remain data even when the session has unrelated grants. A shell must keep FLOW independent of networking and signer services. The sender must isolate sensitive bytes because a typed view exposes the entire backing store. The optional callback reports the local byte charge and distinct reachable stores. This Web binding allows 256 live flows per registration, 1,024 credits per flow, 1,024 pending deliveries per kind, 256 MiB per payload and across undelivered payloads, and 65,536 visited values to depth 32. These bounds, including the live-flow limit, are implementation policy rather than NAP-FLOW maxima.
+
+Embedders can reproduce the factory expression without an additional bootstrap. Check out a reviewed commit, install with `pnpm install --frozen-lockfile`, and run the following from the repository root. Record the full commit and checksums with the embedded files. The expressions define functions and perform no installation.
+
+```sh
+pnpm --filter @napplet/core build
+node scripts/render-flow.mjs binding > flow.js
+node scripts/render-flow.mjs payload > payload.js
+git rev-parse HEAD
+shasum -a 256 flow.js payload.js
+```

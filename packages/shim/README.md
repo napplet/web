@@ -730,3 +730,7 @@ Select `torrent` in `installNappletGlobal({ domains: ['torrent'] })` or the equi
 ### Soulseek runtime binding
 
 Select `soulseek` in `installNappletGlobal({ domains: ['soulseek'] })` or the equivalent runtime prelude options to expose `window.napplet.soulseek`. The binding forwards all 14 operations, correlates each result by `id` and type, and rejects a `Failure` as a `SoulseekError` carrying the specification code. NAP-SOULSEEK defines no unsolicited messages, so nothing is pushed and no listeners exist. Installing the binding supplies no account, backend, or consent: the host provides policy-bound handlers, endpoint-scoped handles, storage, and prompts. See the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### FLOW runtime binding
+
+Grant `flow` explicitly with `installNappletRuntimePrelude({ domains: ['flow'] })` only when the shell implements [NAP-FLOW](https://github.com/napplet/naps/pull/170) and the [Web transfer proposal](https://github.com/napplet/naps/pull/166). The processor API appears at `window.napplet.flow`. Deliveries use the original private port, and processor listeners run on a later task. Removing the grant revokes live handles and clears pending work. Runtime authors must keep the original authenticated registration, enforce byte and queue limits before sending and mint fresh identifiers. FLOW never asks for a network or signing operation.

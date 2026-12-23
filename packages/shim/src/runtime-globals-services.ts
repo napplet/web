@@ -1,6 +1,7 @@
 import * as llmShim from '@napplet/nap/llm/shim';
 import * as blossom from '@napplet/nap/blossom/shim';
 import * as torrentShim from '@napplet/nap/torrent/shim';
+import { installFlowShim } from '@napplet/nap/flow/shim';
 import * as soulseekShim from '@napplet/nap/soulseek/shim';
 import type { NapDomain, NappletGlobal } from '@napplet/core';
 import { report as navigationReport, get as navigationGet } from '@napplet/nap/navigation/shim';
@@ -118,6 +119,8 @@ import {
 
 
 export function installServiceDomains(domains: ReadonlySet<NapDomain>, napplet: Partial<NappletGlobal>): void {
+  const flow = installFlowShim(domains.has('flow'));
+  if (flow) napplet.flow = flow;
   if (domains.has('soulseek')) {
     napplet.soulseek = {
       info: soulseekShim.info,

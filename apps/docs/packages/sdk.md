@@ -37,6 +37,7 @@ Top-level namespaced objects that mirror `window.napplet`:
 - **`config`** — `get`, `subscribe`, `openSettings`, `registerSchema`, `schema`
 - **`llm`** — User-selected, runtime-mediated language model inference: `select`, `describe`, `generate`, `cancel`
 - **`torrent`** — Runtime transfer jobs, verified content access, and job event listeners
+- **`flow`** — Offline interval processing, cancellation and typed buffer transfer
 - **`soulseek`** — Runtime-mediated Soulseek search, browsing, paginated results, transfers, bounded reads, saving, and release
 - **`resource`** — `info`, `bytes`, `bytesMany`, `bytesAsObjectURL`
 
@@ -266,3 +267,25 @@ if (window.napplet?.soulseek) {
 ```
 
 Queries are admitted as `collecting` and settle on later polls; `download` acknowledges admission, not completion. File sizes, received counts, and read offsets are canonical decimal text, never numbers. Handles are endpoint-scoped and never survive a reload. The runtime owns the account, peer networking, storage, content disclosure (`read` needs a separate grant), and saving; peer names and paths are untrusted text.
+
+### Clocked processing
+
+Use `flow` from `@napplet/sdk` or `@napplet/sdk/flow`. The [FLOW draft](https://github.com/napplet/naps/pull/170) and [Web transfer proposal](https://github.com/napplet/naps/pull/166) are experimental. The shell opens an authorized flow. Register listeners when the opening arrives.
+
+```ts
+import { flow } from '@napplet/sdk/flow'
+
+if (window.napplet?.flow) {
+  flow.onOpened(handle => {
+    if (handle.format !== 'example.echo') {
+      handle.close()
+      return
+    }
+    handle.onPull(({ id, payload }) => {
+      handle.reply(id, payload)
+    })
+  })
+}
+```
+
+`reply`, `fail` and `signal` report local acceptance. An outstanding pull can be answered once. The default send takes a snapshot. A trailing `{ transfer: [buffer] }` on a reply or signal relinquishes that reachable backing store on success. A view exposes its full backing store, including bytes outside the view.

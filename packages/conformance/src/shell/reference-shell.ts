@@ -15,6 +15,7 @@ import {
 } from './reference-handler.js';
 import { createIntentHandlers } from './reference-intents.js';
 import { createEndpointRegistry } from './reference-endpoints.js';
+import { createReferenceFlows } from './reference-flow.js';
 import { createReferenceNavigation, type ReferenceNavigationOptions } from './reference-navigation.js';
 import { referenceCatalog } from './reference-catalog.js';
 import type { IntentDelivery, IntentRequest, NappletDescriptor, NavigationResult, NavigationView } from '@napplet/core';
@@ -62,6 +63,8 @@ export interface ReferenceShell {
    * @returns Response envelopes to deliver to the napplet.
    */
   handleFrom(endpoint: ReferenceEndpoint, envelope: unknown): unknown[];
+  /** Offer work to a registered processor under the fixture's active grant. */
+  openFlow: ReturnType<typeof createReferenceFlows>['open'];
   /** Drain retained target deliveries for one resolved reference target. */
   takeDeliveries(target: string): unknown[];
   /** Bind already authenticated endpoint metadata; a terminated id cannot be reused. */
@@ -100,6 +103,9 @@ export function createReferenceShell(options: ReferenceShellOptions = {}): Refer
   const intents = createIntentHandlers(deliveries.queue, endpoints, manifests, options.defaults);
   const navigation = createReferenceNavigation(endpoints, intents, options.now ?? Date.now, options.navigation);
   const intentResolver = options.intentResolver !== false;
+  const flows = createReferenceFlows(endpoints, (envelope, verdict) => {
+    records.push({ envelope, verdict, timestamp: (options.now ?? Date.now)() });
+  });
   const handler = createReferenceHandler({
     now: options.now ?? Date.now,
     records,
@@ -111,6 +117,11 @@ export function createReferenceShell(options: ReferenceShellOptions = {}): Refer
     catalog: endpoint => referenceCatalog(manifests, endpoint, intentResolver ? intents : undefined, options.catalogFilter),
   });
   const handleFrom = (endpoint: ReferenceEndpoint, envelope: unknown): unknown[] => {
+    if (envelope && typeof envelope === 'object' && 'type' in envelope
+      && typeof envelope.type === 'string' && envelope.type.startsWith('flow.')) {
+      // Only a host may open a flow. Unknown sources cannot register by sending work.
+      return flows.handle(endpoint, envelope as Record<string, unknown>);
+    }
     const bound = endpoints.register(endpoint);
     return bound ? handler(bound.endpoint, envelope) : [];
   };
@@ -119,7 +130,8 @@ export function createReferenceShell(options: ReferenceShellOptions = {}): Refer
     get records() { return records; },
     handle: (envelope) => handleFrom(REFERENCE_ENDPOINT, envelope),
     handleFrom,
-    takeDeliveries: deliveries.take,
+    openFlow: flows.open,
+    takeDeliveries: target => [...deliveries.take(target), ...flows.take(target)],
     registerEndpoint: (endpoint) => !!endpoints.register(endpoint),
     deliverIntent(endpointId, request) {
       const delivery = intents.replay(endpointId, request);
@@ -135,10 +147,12 @@ export function createReferenceShell(options: ReferenceShellOptions = {}): Refer
     },
     terminateEndpoint(endpointId) {
       endpoints.terminate(endpointId);
+      flows.terminate(endpointId);
       navigation.terminate(endpointId);
       deliveries.take(endpointId);
     },
     reset() {
+      flows.reset();
       records.length = 0;
       handler.reset();
       deliveries.clear();

@@ -287,3 +287,4 @@ export {
   soulseekSave,
   soulseekRelease,
 } from '@napplet/nap/soulseek';
+export { DOMAIN as FLOW_DOMAIN, flowOnOpened } from '@napplet/nap/flow';

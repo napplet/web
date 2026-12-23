@@ -232,6 +232,7 @@ describe('validateEnvelope — outbound field checks', () => {
       identity: { type: 'identity.getPublicKey', id: 'a' },
       storage: { type: 'storage.get', id: 'a', key: 'k' },
       inc: { type: 'inc.subscribe', id: 'a', topic: 't' },
+      flow: { type: 'flow.signal', flowId: 'v', payload: null },
       theme: { type: 'theme.get', id: 'a' },
       keys: { type: 'keys.unregisterAction', actionId: 'x' },
       media: { type: 'media.session.destroy', sessionId: 's' },
@@ -298,13 +299,13 @@ describe('validateEnvelope — media retirement', () => {
 });
 
 describe('ENVELOPE_SPECS invariants', () => {
-  it('has 352 discriminants split 169 outbound / 183 inbound', () => {
+  it('has 359 discriminants split 172 guest-emittable / 187 shell-only', () => {
     const all = knownEnvelopeTypes();
-    expect(all).toHaveLength(352);
+    expect(all).toHaveLength(359);
     const out = all.filter((t) => ENVELOPE_SPECS[t].dir === 'out');
     const inbound = all.filter((t) => ENVELOPE_SPECS[t].dir === 'in');
-    expect(out).toHaveLength(169);
-    expect(inbound).toHaveLength(183);
+    expect(out).toHaveLength(172);
+    expect(inbound).toHaveLength(187);
   });
 
   it('declares canonical inbound INC carrier fields', () => {

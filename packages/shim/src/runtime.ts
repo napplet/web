@@ -160,6 +160,7 @@ const DOMAIN_SHIM_INSTALLERS: Readonly<Record<NapDomain, () => void>> = {
   catalog: () => { installCatalogShim(); },
   torrent: () => { installTorrentShim(); },
   soulseek: () => { installSoulseekShim(); },
+  flow: () => undefined, // The private boundary installs and revokes this domain with its API.
   gamepad: () => { installGamepadShim(); },
   shell: () => { installShellShim(); },
   relay: () => undefined,

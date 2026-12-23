@@ -107,6 +107,7 @@ export const NAP_DOC_GROUPS: readonly NapDocGroup[] = [
   {
     title: 'Devices and realtime',
     domains: {
+      flow: 'Offline, clocked processing with bounded outstanding work.',
       gamepad: 'Focus-scoped controller snapshots.',
       ble: 'Bluetooth LE / GATT sessions with opaque session ids.',
       serial: 'User-approved serial port sessions.',
