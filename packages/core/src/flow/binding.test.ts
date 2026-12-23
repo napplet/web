@@ -422,6 +422,63 @@ describe('private-port task isolation', () => {
     defaultBinding.dispose();
     expect(defaultClosed).toHaveBeenCalledExactlyOnceWith('revoked');
   });
+
+  it.each([
+    ['createFlow', createFlow],
+    ['flowBindingSource', (post: FlowPost, schedule?: FlowScheduler) => {
+      const factory: typeof createFlow = runInNewContext(flowBindingSource());
+      return factory(post, schedule);
+    }],
+  ] as const)('keeps the first queued terminal through failed disposal in %s', (_name, factory) => {
+    const tasks: Array<() => void> = [];
+    const post = vi.fn<FlowPost>();
+    const binding = factory(post, task => { tasks.push(task); });
+    const pulls = vi.fn();
+    const signals = vi.fn();
+    const closed = vi.fn();
+    let flow!: FlowHandle;
+    binding.api.onOpened(handle => {
+      flow = handle;
+      handle.onPull(pulls);
+      handle.onSignal(signals);
+      handle.onClosed(closed);
+    });
+
+    binding.receive(opened);
+    tasks.shift()!();
+    binding.receive(pull);
+    binding.receive(signal);
+    binding.receive({ type: 'flow.closed', flowId: 'v', reason: 'overloaded' });
+    binding.receive({ type: 'flow.closed', flowId: 'v', reason: 'failed' });
+    binding.dispose('failed');
+    tasks.shift()!();
+    flow.onClosed(closed);
+
+    expect(pulls).not.toHaveBeenCalled();
+    expect(signals).not.toHaveBeenCalled();
+    expect(closed).toHaveBeenNthCalledWith(1, 'overloaded');
+    expect(closed).toHaveBeenNthCalledWith(2, 'overloaded');
+    expect(flow.reply('a', null)).toBe(false);
+    expect(flow.signal(null)).toBe(false);
+    expect(post).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first explicit terminal retained beyond the deferred queue limit', () => {
+    const tasks: Array<() => void> = [];
+    const binding = createFlow(() => undefined, task => { tasks.push(task); });
+    const closed = vi.fn();
+    binding.api.onOpened(flow => { flow.onClosed(closed); });
+
+    binding.receive(opened);
+    tasks.shift()!();
+    for (let index = 0; index < 1024; index++) binding.receive({ ...signal, payload: index });
+    binding.receive({ type: 'flow.closed', flowId: 'v', reason: 'overloaded' });
+    binding.receive({ type: 'flow.closed', flowId: 'v', reason: 'failed' });
+    binding.dispose('failed');
+    tasks.shift()!();
+
+    expect(closed).toHaveBeenCalledExactlyOnceWith('overloaded');
+  });
 });
 
 describe('FLOW refusal and teardown under load', () => {

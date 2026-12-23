@@ -90,14 +90,22 @@ it('keeps an earlier explicit terminal authoritative over later private-port los
   vi.stubGlobal('scheduler', { postTask: (task: () => void) => { tasks.push(task); return Promise.resolve(); } });
   const shell = installFakeShell({ testRealm: true });
   const reasons = vi.fn();
+  const pulls = vi.fn();
+  const signals = vi.fn();
   const otherDomain = vi.fn();
   const api = installFlowShim(true)!;
   const off = onShellMessage(otherDomain);
-  api.onOpened(flow => { flow.onClosed(reasons); });
+  api.onOpened(flow => {
+    flow.onClosed(reasons);
+    flow.onPull(pulls);
+    flow.onSignal(signals);
+  });
 
   shell.deliver({ type: 'flow.opened', flowId: 'v', capacity: 1, ticksPerSecond: 25, format: 'example.thumbnail' });
   for (const task of tasks.splice(0)) task();
   await vi.runAllTimersAsync();
+  shell.deliver({ type: 'flow.pull', flowId: 'v', id: 'a', start: 0, length: 1, payload: null });
+  shell.deliver({ type: 'flow.signal', flowId: 'v', payload: false });
   shell.deliver({ type: 'flow.closed', flowId: 'v', reason: 'revoked' });
   shell.fail();
   shell.deliver({ type: 'theme.changed', theme: {} });
@@ -109,6 +117,8 @@ it('keeps an earlier explicit terminal authoritative over later private-port los
   for (const task of tasks) task();
   await vi.runAllTimersAsync();
   expect(reasons).toHaveBeenCalledExactlyOnceWith('revoked');
+  expect(pulls).not.toHaveBeenCalled();
+  expect(signals).not.toHaveBeenCalled();
   expect(installFlowShim(false)).toBeUndefined();
   off();
 });

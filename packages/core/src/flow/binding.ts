@@ -296,6 +296,26 @@ function defer(
     return false;
   }
 
+  function queuedTerminals(): Record<string, FlowCloseReason> {
+    const retained: Record<string, FlowCloseReason> = create(null);
+    let item = head;
+    while (item) {
+      const { message } = item;
+      if (message && typeof message === 'object'
+        && typeof own(message, 'flowId')?.value === 'string'
+        && own(message, 'type')?.value === 'flow.closed') {
+        const reason = closeReason(message);
+        const flowId = own(message, 'flowId')!.value as string;
+        if (reason && retained[flowId] === undefined) retained[flowId] = reason;
+      }
+      item = item.next;
+    }
+    for (const flowId of Object.keys(terminals)) {
+      if (retained[flowId] === undefined && !requests[flowId]) retained[flowId] = terminals[flowId]!;
+    }
+    return retained;
+  }
+
   function drain(): void {
     const terminal = terminals;
     const requested = requests;
@@ -330,7 +350,7 @@ function defer(
       if (typeof id !== 'string' || id.length === 0) return;
       const reason = type === 'flow.closed' ? closeReason(message) : undefined;
       if (terminals[id] !== undefined) {
-        if (reason) {
+        if (reason && requests[id]) {
           terminals[id] = reason;
           delete requests[id];
         }
@@ -355,7 +375,7 @@ function defer(
     tail = item;
     if (++count === 1) schedule(drain);
   }
-  return { receive, reset };
+  return { receive, reset, queuedTerminals };
 }
 
 function bindFlow(post: FlowPost, schedule: FlowScheduler | undefined, parts: typeof components): FlowBinding {
@@ -405,9 +425,10 @@ function bindFlow(post: FlowPost, schedule: FlowScheduler | undefined, parts: ty
   function dispose(reason: 'failed' | 'revoked' = 'revoked'): void {
     if (disposed) return;
     disposed = true;
+    const endings = tasks?.queuedTerminals();
     tasks?.reset();
     opened.end();
-    for (const flow of live.values()) flow.finish(reason, false);
+    for (const [flowId, flow] of live) flow.finish(endings?.[flowId] ?? reason, false);
   }
   return { api: Object.freeze({ onOpened: opened.subscribe }), receive, dispose };
 }

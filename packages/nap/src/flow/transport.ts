@@ -35,13 +35,10 @@ export function bindFlowTransport(
   dispatch: (message: ShellMessage) => void,
 ): (enabled: boolean) => FlowApi | undefined {
   const schedule = captureScheduler();
-  let scheduledTerminal = false;
   let lost: 'failed' | 'revoked' | undefined;
   const scheduleDelivery: FlowScheduler = task => {
     schedule(() => {
-      const retainTerminal = scheduledTerminal;
-      scheduledTerminal = false;
-      if (!lost || retainTerminal) task();
+      if (!lost) task();
     });
   };
   const post = port.postMessage.bind(port);
@@ -72,7 +69,6 @@ export function bindFlowTransport(
     if (typeof type !== 'string') return;
     if (startsWith(type, 'flow.')) {
       if (!lost) {
-        if (type === 'flow.closed') scheduledTerminal = true;
         binding?.receive(message);
       }
     }
