@@ -570,6 +570,7 @@ Full decision log in PROJECT.md Key Decisions table. Recent decisions affecting 
 
 | Quick ID | Task | Date | Commit | Artifacts |
 |----------|------|------|--------|-----------|
+| 261223-1e6 | Add the optional NAP-FLOW processor binding, offline reference controls and Web buffer transfers | 2026-12-23 | a112d0db, 7f926cfb, 94f06df5, fd94aaa3, 91691be8 | [261223-1e6](./quick/261223-1e6-add-nap-flow-clocked-dataflow-bindings/) |
 | 261213-kwz | Security Lab checks host navigation prevention and shows failed probes first | 2026-12-13 | 45560b75, 9a04beaf | [261213-kwz](./quick/261213-kwz-security-lab-sandbox-review-and-failures/) |
 | 261209-k4d | Security Lab declares every NAP domain optional; probes the shell cannot run are blurred under "Can't run in this shell" | 2026-12-09 | feat/lab-optional-domains | [261209-k4d](./quick/261209-k4d-lab-optional-domains/) |
 | 261209-h7r | Security Lab: run all settles destructive probes through revocation-free prechecks; child probes listed above manual-only ones | 2026-12-09 | feat/lab-auto-run-non-revoking | [261209-h7r](./quick/261209-h7r-lab-auto-run-non-revoking/) |
