@@ -358,6 +358,7 @@ describe('private-port task isolation', () => {
         binding.receive({ ...signal, flowId, payload: signalIndex });
       }
     }
+    binding.receive({ ...signal, flowId: '0', payload: 'overload-before-close' });
     for (let index = 0; index < 256; index++) {
       binding.receive({ type: 'flow.closed', flowId: String(index), reason: 'revoked' });
     }

@@ -263,7 +263,7 @@ function deliver(flow: Processor, message: Envelope): void {
 function defer(
   schedule: FlowScheduler,
   consume: (message: unknown) => void,
-  overload: (id: string, reason?: FlowCloseReason) => void,
+  overload: (id: string, reason?: FlowCloseReason, request?: boolean) => void,
   known: (flowId: string) => boolean,
 ) {
   type Packet = { message: unknown; next: Packet | undefined };
