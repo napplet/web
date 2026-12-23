@@ -49,7 +49,7 @@ import {
 - **`NappletMessage`** — base interface for every message: `{ type: string }` in
   `domain.action` format. Concrete message types extend it with payload fields.
 - **`NapDomain`** — string literal union of the NAP capability domains
-  (`'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek'`).
+  (`'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek' | 'flow'`).
 - **`NappletGlobal`** — the runtime-injected `window.napplet` namespace with
   optional domain properties.
 - **`NAP_DOMAINS`** — runtime constant array of all domain strings, for iteration
@@ -185,3 +185,11 @@ The runtime binding retains deliveries until a listener registers. Discovery can
 ## Soulseek types
 
 `SoulseekApi` and the Soulseek records describe `NappletGlobal.soulseek`, an optional domain for runtime-mediated search, peer browsing, paginated query snapshots, endpoint-owned transfers, bounded reads, saving, and release. Byte counts are canonical decimal text and failures use the closed `SoulseekErrorCode` set. See the non-normative [SOULSEEK guide](/naps/soulseek) and living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+## Clocked processor binding
+
+[FLOW](/naps/flow) exports `FlowValue`, `FlowHandle`, `FlowApi` and discriminated envelope types. The [draft](https://github.com/napplet/naps/pull/170) uses the [proposed Web transfer rules](https://github.com/napplet/naps/pull/166). Binary support remains experimental while [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) specifies JSON objects.
+
+Runtime authors can call `createFlow(post, schedule)` once per authorized registration. Supply a synchronous sender on the existing authenticated transport and a captured task scheduler. Call `binding.receive` on authenticated deliveries and `binding.dispose` on revocation. Expose only `binding.api`. The task boundary prevents a callback from inspecting the original port event through `window.event`. A caller that already dispatches on a later task can omit the scheduler.
+
+`inspectFlowPayload` validates a value and optional transfer list without changing ownership. `flowBindingSource()` renders a standalone factory for an existing prelude. The [core package guide](https://github.com/napplet/web/tree/main/packages/core#clocked-dataflow) describes reproducible generation and local limits.

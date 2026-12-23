@@ -100,7 +100,6 @@ export const NAP_DOC_GROUPS: readonly NapDocGroup[] = [
       upload: 'File and blob upload over NIP-96 and Blossom rails.',
       blossom: 'Server-directed Blossom blob operations and ordered user server lists.',
       torrent: 'Runtime-owned torrent transfer jobs and verified file access.',
-      flow: 'Offline, clocked processing with bounded outstanding work.',
       soulseek: 'Runtime-mediated Soulseek search, peer browsing, and downloads.',
       cvm: 'ContextVM bridge — MCP tools and resources over Nostr.',
     },
@@ -108,6 +107,7 @@ export const NAP_DOC_GROUPS: readonly NapDocGroup[] = [
   {
     title: 'Devices and realtime',
     domains: {
+      flow: 'Offline, clocked processing with bounded outstanding work.',
       gamepad: 'Focus-scoped controller snapshots.',
       ble: 'Bluetooth LE / GATT sessions with opaque session ids.',
       serial: 'User-approved serial port sessions.',

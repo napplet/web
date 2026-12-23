@@ -427,6 +427,7 @@ These are discriminated union types covering all messages in each NAP domain. Us
 | `GamepadNapMessage` | `@napplet/nap/gamepad` | Subscribe, unsubscribe, and state envelopes without correlation ids |
 | `LlmNapMessage` | `@napplet/nap/llm` | Four request/result pairs plus the unsolicited `llm.delta`; results carry exactly one of their success field or `error` |
 | `TorrentNapMessage` | `@napplet/nap/torrent` | Request, result, and job push envelopes |
+| `FlowNapMessage` | `@napplet/nap/flow` | Clocked work, results, cancellation, bidirectional signals and lifecycle |
 | `SoulseekNapMessage` | `@napplet/nap/soulseek` | Fourteen request/result pairs; results carry exactly one of `value` or `error` |
 | `SerialNapMessage` | `@napplet/nap/serial` | Discriminated union of all serial domain messages |
 
@@ -437,8 +438,8 @@ Individual message types (e.g., `RelaySubscribeMessage`, `IdentityGetPublicKeyMe
 Each NAP domain has a string constant re-exported from its package:
 
 ```ts
-import { RELAY_DOMAIN, IDENTITY_DOMAIN, STORAGE_DOMAIN, INC_DOMAIN, THEME_DOMAIN, KEYS_DOMAIN, MEDIA_DOMAIN, NOTIFY_DOMAIN, CONFIG_DOMAIN, RESOURCE_DOMAIN, CVM_DOMAIN, OUTBOX_DOMAIN, UPLOAD_DOMAIN, INTENT_DOMAIN, BLE_DOMAIN, WEBRTC_DOMAIN, LINK_DOMAIN, COUNT_DOMAIN, LISTS_DOMAIN, COMMON_DOMAIN, SERIAL_DOMAIN, DM_DOMAIN, LLM_DOMAIN, BLOSSOM_DOMAIN, CATALOG_DOMAIN, TORRENT_DOMAIN, SOULSEEK_DOMAIN } from '@napplet/sdk';
-// Values: 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'ble', 'webrtc', 'link', 'count', 'lists', 'common', 'serial', 'fs', 'dm', 'shell', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek'
+import { RELAY_DOMAIN, IDENTITY_DOMAIN, STORAGE_DOMAIN, INC_DOMAIN, THEME_DOMAIN, KEYS_DOMAIN, MEDIA_DOMAIN, NOTIFY_DOMAIN, CONFIG_DOMAIN, RESOURCE_DOMAIN, CVM_DOMAIN, OUTBOX_DOMAIN, UPLOAD_DOMAIN, INTENT_DOMAIN, BLE_DOMAIN, WEBRTC_DOMAIN, LINK_DOMAIN, COUNT_DOMAIN, LISTS_DOMAIN, COMMON_DOMAIN, SERIAL_DOMAIN, DM_DOMAIN, LLM_DOMAIN, BLOSSOM_DOMAIN, CATALOG_DOMAIN, TORRENT_DOMAIN, SOULSEEK_DOMAIN, FLOW_DOMAIN } from '@napplet/sdk';
+// Values: 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'ble', 'webrtc', 'link', 'count', 'lists', 'common', 'serial', 'fs', 'dm', 'shell', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek', 'flow'
 ```
 
 These constants are re-exported from the individual domain packages. Use property presence for type-safe conditional logic:
@@ -636,3 +637,25 @@ if (window.napplet?.soulseek) {
 ```
 
 Queries are admitted as `collecting` and settle on later polls; `download` acknowledges admission, not completion. File sizes, received counts, and read offsets are canonical decimal text, never numbers. Handles are endpoint-scoped and never survive a reload. The runtime owns the account, peer networking, storage, content disclosure (`read` needs a separate grant), and saving; peer names and paths are untrusted text.
+
+### Clocked processing
+
+Use `flow` from `@napplet/sdk` or `@napplet/sdk/flow`. The [FLOW draft](https://github.com/napplet/naps/pull/170) and [Web transfer proposal](https://github.com/napplet/naps/pull/166) are experimental. The shell opens an authorized flow. Register listeners when the opening arrives.
+
+```ts
+import { flow } from '@napplet/sdk/flow'
+
+if (window.napplet?.flow) {
+  flow.onOpened(handle => {
+    if (handle.format !== 'example.echo') {
+      handle.close()
+      return
+    }
+    handle.onPull(({ id, payload }) => {
+      handle.reply(id, payload)
+    })
+  })
+}
+```
+
+`reply`, `fail` and `signal` report local acceptance. An outstanding pull can be answered once. The default send takes a snapshot. A trailing `{ transfer: [buffer] }` on a reply or signal relinquishes that reachable backing store on success. A view exposes its full backing store, including bytes outside the view.

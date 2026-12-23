@@ -3,7 +3,7 @@
 > Every active napplet NAP domain as layered subpath exports. The package name remains
 > `@napplet/nap` for compatibility.
 
-`@napplet/nap` ships every active NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, common, serial, fs, dm, llm, catalog, torrent, soulseek) as independent, tree-shakable subpaths. It sits between the shim/sdk and [`@napplet/core`](./core) in the dependency graph.
+`@napplet/nap` ships every active NAP domain (relay, storage, inc, keys, theme, media, notify, identity, config, resource, cvm, outbox, upload, intent, navigation, ble, webrtc, link, count, lists, common, serial, fs, dm, llm, catalog, torrent, soulseek, flow) as independent, tree-shakable subpaths. It sits between the shim/sdk and [`@napplet/core`](./core) in the dependency graph.
 
 - **npm:** [`@napplet/nap`](https://www.npmjs.com/package/@napplet/nap)
 - **JSR:** [`@napplet/nap`](https://jsr.io/@napplet/nap)
@@ -196,3 +196,7 @@ Import `catalogGet` from `@napplet/nap/catalog/sdk`. The catalog domain also has
 ### Runtime-mediated Soulseek
 
 `@napplet/nap/soulseek` provides the barrel, `types`, `shim`, and `sdk` subpaths for all 14 NAP-SOULSEEK operations. SDK helpers use the `soulseek` prefix, such as `soulseekSearch`, `soulseekResults`, and `soulseekRead`, and `isSoulseekFailure` recognizes rejections that carry a specification error code. Search and browse acknowledgments mean admission, not completion; downloads are admitted against frozen file handles the runtime issued. This non-normative guidance defers to the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Clocked processors
+
+The [NAP-FLOW draft](https://github.com/napplet/naps/pull/170) uses the [proposed Web transfer rules](https://github.com/napplet/naps/pull/166). Import `flowOnOpened` from `@napplet/nap/flow/sdk` for the current processor binding. The `types` entry exports `FlowHandle`, `FlowValue` and the seven message shapes. Runtime authors can use `@napplet/nap/flow/shim` to bind a processor to an existing private transport. Each flow has one authorized processor. Passing a value to another processor requires a new pull on that processor's flow.

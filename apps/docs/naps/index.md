@@ -4,6 +4,8 @@ A **NAP** (*Nostr Applet Protocol*) is one capability contract between a napplet
 
 This reference is non-normative. Every domain page defers to its living proposal in the NAPs track, which governs protocol behavior.
 
+The [FLOW guide](/naps/flow) describes an experimental Web binding with binary values. It depends on [napplet/naps#166](https://github.com/napplet/naps/pull/166) and pending [NIP-5D wire wording](https://github.com/nostr-protocol/nips/pull/2303).
+
 The protocol is modular by design. A NAP must be **independently implementable**, and shells may support **any subset** of NAPs. That's why napplets feature-gate with injected domain property presence before using a domain and degrade gracefully when it's absent — see [Core concepts](/guide/concepts#domain-presence).
 
 ## Domains by purpose
@@ -20,7 +22,7 @@ These release-time labels describe our shipped implementation, separately from u
 
 ## Core domain union
 
-[`@napplet/core`](/packages/core) exports a `NapDomain` string union for the foundational domains — `shell`, `relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek` — used as the discriminant for envelope routing and domain presence.
+[`@napplet/core`](/packages/core) exports a `NapDomain` string union for the foundational domains — `shell`, `relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`, `flow` — used as the discriminant for envelope routing and domain presence.
 
 ## Where to go next
 

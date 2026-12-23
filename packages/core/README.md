@@ -76,14 +76,14 @@ interface RelaySubscribe extends NappletMessage {
 }
 ```
 
-The `type` field domain prefix (`relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `shell`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`) routes messages to the correct NAP handler via `dispatch()`.
+The `type` field domain prefix (`relay`, `identity`, `storage`, `inc`, `theme`, `keys`, `media`, `notify`, `config`, `resource`, `cvm`, `outbox`, `upload`, `intent`, `navigation`, `ble`, `webrtc`, `link`, `count`, `lists`, `serial`, `fs`, `common`, `dm`, `shell`, `gamepad`, `llm`, `blossom`, `catalog`, `torrent`, `soulseek`, `flow`) routes messages to the correct NAP handler via `dispatch()`.
 
 #### `NapDomain`
 
 String literal union of the NAP capability domains.
 
 ```ts
-type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek';
+type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | 'media' | 'notify' | 'config' | 'resource' | 'cvm' | 'outbox' | 'upload' | 'intent' | 'navigation' | 'ble' | 'webrtc' | 'link' | 'count' | 'lists' | 'serial' | 'fs' | 'common' | 'dm' | 'shell' | 'gamepad' | 'llm' | 'blossom' | 'catalog' | 'torrent' | 'soulseek' | 'flow';
 ```
 
 | Domain    | Scope                                    |
@@ -113,6 +113,7 @@ type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | '
 | `dm`  | Runtime-mediated direct messages |
 | `llm` | User-selected, runtime-mediated language model inference |
 | `torrent` | Runtime-owned torrent transfers and verified content access |
+| `flow` | Shell-driven, offline work on a clock |
 | `soulseek` | Runtime-mediated Soulseek discovery and downloads |
 
 #### `NAP_DOMAINS`
@@ -120,7 +121,7 @@ type NapDomain = 'relay' | 'identity' | 'storage' | 'inc' | 'theme' | 'keys' | '
 Runtime constant array of all NAP domain strings. Useful for iteration and validation.
 
 ```ts
-const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek'];
+const NAP_DOMAINS: readonly NapDomain[] = ['shell', 'relay', 'identity', 'storage', 'inc', 'theme', 'keys', 'media', 'notify', 'config', 'resource', 'cvm', 'outbox', 'upload', 'intent', 'navigation', 'ble', 'webrtc', 'link', 'count', 'lists', 'serial', 'fs', 'common', 'dm', 'gamepad', 'llm', 'blossom', 'catalog', 'torrent', 'soulseek', 'flow'];
 
 for (const domain of NAP_DOMAINS) {
   console.log(`Checking support for: ${domain}`);
@@ -465,7 +466,7 @@ This non-normative type guide follows the [NAP-NAVIGATION draft](https://github.
 
 ### Clocked dataflow
 
-The optional [NAP-FLOW draft](https://github.com/napplet/naps/pull/170) uses the [Web projection's payload and transfer proposal](https://github.com/napplet/naps/pull/166). `FlowHandle` identifies an authorized processor and its clock. A processor can reply out of order, explicitly fail one pull and observe a cancellation. A successful local send reports acceptance by the binding. It provides no receipt from the remote endpoint.
+The optional [NAP-FLOW draft](https://github.com/napplet/naps/pull/170) uses the [Web projection's payload and transfer proposal](https://github.com/napplet/naps/pull/166). Current [NIP-5D wording](https://github.com/nostr-protocol/nips/pull/2303) still specifies JSON objects, so this binary binding remains experimental. `FlowHandle` identifies an authorized processor and its clock. A processor can reply out of order, explicitly fail one pull and observe a cancellation. A successful local send reports acceptance by the binding. It provides no receipt from the remote endpoint.
 
 For an existing [NIP-5D](https://github.com/nostr-protocol/nips/pull/2303) prelude, `createFlow(post, schedule?)` accepts a synchronous sender on its authenticated private transport. Expose only `binding.api` as `window.napplet.flow`. Pass authenticated deliveries to `binding.receive(message)` in order. When dispatching from a port event, supply a trusted task scheduler captured before guest code starts. A microtask still lets a guest callback recover the carrier from `window.event`. The deferred queue holds at most 1,024 envelopes and drains on one scheduled task. The shell must bound bytes before posting. Omit the scheduler only if dispatch already happens outside the port event task. On replacement or revocation, call `binding.dispose()`. Never expose the sender, receiver or a port to guest code. The sender must preserve structured values, pass any supplied transfer list to the sole recipient and return false on local refusal. A transport exception ends the flow.
 

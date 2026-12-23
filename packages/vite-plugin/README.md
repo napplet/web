@@ -151,3 +151,7 @@ Requirement inference recognizes static `@napplet/nap/torrent` and `@napplet/sdk
 ### Soulseek declarations
 
 Requirement inference recognizes static `@napplet/nap/soulseek` and `@napplet/sdk/soulseek` imports and direct `window.napplet.soulseek` access. Root SDK namespace imports are not inferred; declare their domain explicitly. Use `requires: ['soulseek']` when discovery or downloads are the napplet's core task, or `optional: ['soulseek']` with a presence check for an enhancement. Manifest declarations start no searches and grant no consent. See the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### FLOW declarations
+
+The plugin recognizes static imports from `@napplet/nap/flow` and `@napplet/sdk/flow` and direct `window.napplet.flow` access. Type-only imports leave the requirement list unchanged. A FLOW declaration adds no other domain. The [draft](https://github.com/napplet/naps/pull/170) depends on the [Web transfer proposal](https://github.com/napplet/naps/pull/166).

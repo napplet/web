@@ -649,3 +649,7 @@ Use the bare `torrent` domain in required or optional deployment metadata. A tra
 ### Soulseek capabilities
 
 Use the bare `soulseek` domain in required or optional deployment metadata. A discovery-focused napplet can declare `R soulseek`; an optional integration uses `O soulseek` and checks runtime presence. Build and deployment support do not imply that the preview shell has a Soulseek account or backend. See the living [NAP-SOULSEEK proposal](https://github.com/napplet/naps/pull/135).
+
+### Clocked processor declarations
+
+Use the bare `flow` domain in required or optional deployment metadata. A dedicated processor can declare `R flow`. An optional integration declares `O flow` and checks for `window.napplet?.flow`. The declaration expresses a dependency. Only an authorized shell can open work. See the [FLOW draft](https://github.com/napplet/naps/pull/170) and its [Web prerequisite](https://github.com/napplet/naps/pull/166).
