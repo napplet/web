@@ -265,4 +265,6 @@ export type {
   FlowApi, FlowBinding, FlowCancellation, FlowCancelReason, FlowCloseReason, FlowDescriptor,
   FlowHandle, FlowInboundMessage, FlowNapMessage, FlowOutboundMessage, FlowPost, FlowPull,
   FlowResult, FlowScheduler, FlowTransferOptions, FlowValue,
+  FlowOpenedMessage, FlowPullMessage, FlowPullResultMessage, FlowCancelMessage,
+  FlowSignalMessage, FlowCloseMessage, FlowClosedMessage,
 } from '@napplet/nap/flow/types';

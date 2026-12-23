@@ -29,6 +29,66 @@ describe('real opaque-origin reference runtime', () => {
     }
   }
 
+  it('moves a FLOW payload offline without exposing the private port or dispatching nested requests', async () => {
+    const page = await browser.newPage();
+    try {
+      await page.context().setOffline(true);
+      const result = await page.evaluate(prelude => new Promise((resolve, reject) => {
+        const iframe = document.createElement('iframe');
+        iframe.sandbox.add('allow-scripts');
+        const timeout = setTimeout(() => reject(new Error('Missing FLOW result')), 2500);
+        const replies: string[] = [];
+        const bytes = new Float32Array([0.25, 0.5, -0, 1]);
+        let preserved = false;
+        window.addEventListener('message', event => {
+          if (event.source !== iframe.contentWindow) return;
+          if (event.data.type !== 'napplet.hello' || event.ports.length !== 1 || event.origin !== 'null') {
+            reject(new Error('Expected only the opaque frame bootstrap'));
+            return;
+          }
+          const port = event.ports[0];
+          port.onmessage = ({ data }) => {
+            replies.push(data.type);
+            if (data.type === 'flow.pull.result') {
+              const { view, alias } = data.payload;
+              preserved = view instanceof Float32Array && view.byteOffset === 4 && view.length === 2
+                && view.buffer === alias.buffer && view[0] === 0.5 && Object.is(view[1], -0);
+            }
+            if (data.type === 'flow.signal') {
+              clearTimeout(timeout);
+              port.close();
+              resolve({ replies, preserved, detached: bytes.byteLength === 0, report: data.payload });
+            }
+          };
+          const flowId = 'v';
+          port.postMessage({ type: 'flow.opened', flowId, format: 'example.thumbnail', ticksPerSecond: 25, capacity: 1 });
+          port.postMessage({ type: 'flow.pull', flowId, id: 'a', start: 20, length: 1, payload: {
+            view: bytes.subarray(1, 3), alias: bytes, type: 'resource.bytes', url: 'https://example.invalid/inert',
+          } }, [bytes.buffer]);
+        });
+        iframe.srcdoc = '<script>' + prelude + '\n</script><script>' + `
+          NappletShimPrelude.install({ domains: ['flow', 'resource'] });
+          const exposed = () => window.event?.currentTarget instanceof MessagePort;
+          napplet.flow.onOpened(flow => {
+            const leaked = exposed();
+            flow.onPull(pull => {
+              const buffer = pull.payload.view.buffer;
+              const accepted = flow.reply(pull.id, pull.payload, { transfer: [buffer] });
+              flow.signal({ accepted, detached: buffer.byteLength === 0, leaked: leaked || exposed() });
+            });
+          });
+        ` + '</script>';
+        document.body.append(iframe);
+      }), runtimePreludeSource);
+      expect(result).toEqual({
+        replies: ['flow.pull.result', 'flow.signal'], preserved: true, detached: true,
+        report: { accepted: true, detached: true, leaked: false },
+      });
+    } finally {
+      await page.close();
+    }
+  });
+
   it('enforces maturity before classic and module scripts over the napplet.hello port', async () => {
     const result = await boot(`<!doctype html><html><head><script>
       if (Object.keys(window.napplet).join(',') !== 'storage') throw new Error('Unexpected exposed domains');

@@ -2,6 +2,7 @@ import { validateBlossomFields } from './blossom-validation.js';
 import { navigationReportError } from './navigation.js';
 import { validateLlmRequest } from './llm.js';
 import { validateTorrentRequest } from './torrent.js';
+import { validateFlowRequest } from './flow.js';
 import { validateSoulseekRequest } from './soulseek.js';
 import { NAP_DOMAINS } from '@napplet/core';
 import { ENVELOPE_SPECS } from './envelope-specs.js';
@@ -22,6 +23,7 @@ function kindOf(value: unknown): FieldKind | 'undefined' | 'null' {
 }
 
 function matchesKind(value: unknown, kind: FieldKind): boolean {
+  if (kind === 'flow-value') return value !== undefined; // Includes null. The domain check applies the value profile.
   if (kind === 'present') return value !== undefined && value !== null;
   return kindOf(value) === kind;
 }
@@ -216,6 +218,7 @@ function validateDomainRequest(type: string, domain: string, record: Record<stri
   if (domain === 'llm') validateLlmRequest(type, record, errors);
   if (domain === 'blossom') validateBlossomFields(record, errors);
   if (domain === 'torrent') validateTorrentRequest(type, record, errors);
+  if (domain === 'flow') validateFlowRequest(type, record, errors);
   if (domain === 'soulseek') validateSoulseekRequest(type, record, errors);
 
   if (type === 'intent.invoke') {

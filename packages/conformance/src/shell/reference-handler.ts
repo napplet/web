@@ -15,7 +15,7 @@ import type { ReferenceNavigation } from './reference-navigation.js';
 
 /** One recorded napplet envelope and its validation verdict. */
 export interface RecordedEnvelope {
-  /** Raw envelope posted by the napplet. */
+  /** Raw envelope, or control metadata only for clocked processor traffic. */
   envelope: unknown;
   /** Result from the runtime envelope validator. */
   verdict: EnvelopeVerdict;

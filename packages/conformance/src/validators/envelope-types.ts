@@ -6,7 +6,7 @@ export type EnvelopeDirection = 'out' | 'in';
  * any type" — used for union-typed fields (e.g. filters that may be a single
  * filter object or an array) where a stricter check would produce false negatives.
  */
-export type FieldKind = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'present';
+export type FieldKind = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'present' | 'flow-value';
 
 /** Specification for a single wire envelope `type`. */
 export interface EnvelopeSpec {
@@ -35,7 +35,8 @@ export interface EnvelopeError {
     | 'forbidden-field'
     | 'invalid-navigation-report'
     | 'invalid-intent-request'
-    | 'invalid-resource-request';
+    | 'invalid-resource-request'
+    | 'flow-payload-limit';
   /** Human-readable explanation. */
   message: string;
   /** Field name, when the error concerns a specific field. */

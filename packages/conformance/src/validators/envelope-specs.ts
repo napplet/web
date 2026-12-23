@@ -7,6 +7,16 @@ const ID = { id: 'string' } as const;
  * NAP domains, with its direction and (for outbound) required fields.
  */
 export const ENVELOPE_SPECS: Record<string, EnvelopeSpec> = {
+  // NAP-FLOW, https://github.com/napplet/naps/pull/170. The direction here
+  // classifies guest emissions. A shell can send flow.signal as well.
+  'flow.opened': { dir: 'in', fields: { flowId: 'string', format: 'string', ticksPerSecond: 'number', capacity: 'number' } },
+  'flow.pull': { dir: 'in', fields: { flowId: 'string', ...ID, start: 'number', length: 'number', payload: 'flow-value' } },
+  'flow.pull.result': { dir: 'out', fields: { flowId: 'string', ...ID } },
+  'flow.signal': { dir: 'out', fields: { flowId: 'string', payload: 'flow-value' } },
+  'flow.cancel': { dir: 'in', fields: { flowId: 'string', pullId: 'string', reason: 'string' } },
+  'flow.close': { dir: 'out', fields: { flowId: 'string' } },
+  'flow.closed': { dir: 'in', fields: { flowId: 'string', reason: 'string' } },
+
   // NAP-LLM Wire Protocol: four request/result pairs plus the unsolicited delta.
   // https://github.com/napplet/naps/pull/134
   'llm.select': { dir: 'out', fields: { ...ID } },
