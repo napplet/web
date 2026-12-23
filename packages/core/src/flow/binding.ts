@@ -84,8 +84,8 @@ function events<T>(queue: Queue) {
   }
   function remove(index: number): T {
     const [item] = pending.splice(index, 1);
-    queue.bytes -= item.bytes;
-    return item.value;
+    queue.bytes -= item!.bytes;
+    return item!.value;
   }
   function subscribe(listener: Listener<T>): () => void {
     if (!ended) {
@@ -281,7 +281,7 @@ function defer(schedule: FlowScheduler, consume: (message: unknown) => void, ove
       }
       item = item.next;
     }
-    for (const id of Object.keys(rejected)) overload(id, rejected[id]);
+    for (const id of Object.keys(rejected)) overload(id, rejected[id]!);
   }
   function reset(): void {
     head = tail = undefined;

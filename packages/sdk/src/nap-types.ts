@@ -261,3 +261,8 @@ export type {
   SoulseekInboundMessage,
   SoulseekNapMessage,
 } from '@napplet/nap/soulseek/types';
+export type {
+  FlowApi, FlowBinding, FlowCancellation, FlowCancelReason, FlowCloseReason, FlowDescriptor,
+  FlowHandle, FlowInboundMessage, FlowNapMessage, FlowOutboundMessage, FlowPost, FlowPull,
+  FlowResult, FlowScheduler, FlowTransferOptions, FlowValue,
+} from '@napplet/nap/flow/types';

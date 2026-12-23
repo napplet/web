@@ -38,6 +38,10 @@
     "./soulseek": {
       "types": "./dist/soulseek.d.ts",
       "import": "./dist/soulseek.js"
+    },
+    "./flow": {
+      "types": "./dist/flow.d.ts",
+      "import": "./dist/flow.js"
     }
   },
   "files": [

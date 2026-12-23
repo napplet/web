@@ -26,7 +26,16 @@ describe('NAP-LLM requirement inference', () => {
   ])('infers llm from %s', (source) => {
     expect(inferRequirementsFromSource(source, '/src/main.ts')).toEqual(['llm']);
   });
+  it.each([
+    "import { flow } from '@napplet/sdk/flow';",
+    "import { flowOnOpened } from '@napplet/nap/flow';",
+    "import { flowOnOpened } from '@napplet/nap/flow/sdk';",
+    'window.napplet.flow.onOpened(handle);',
+  ])('infers flow without requiring other domains from %s', (source) => {
+    expect(inferRequirementsFromSource(source, '/src/main.ts')).toEqual(['flow']);
+  });
   it('does not infer availability from type-only imports', () => {
+    expect(inferRequirementsFromSource("import type { FlowHandle } from '@napplet/sdk/flow';", '/src/main.ts')).toEqual([]);
     expect(inferRequirementsFromSource("import type { LlmApi } from '@napplet/sdk/llm';", '/src/main.ts')).toEqual([]);
   });
 });

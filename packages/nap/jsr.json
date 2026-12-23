@@ -131,7 +131,11 @@
     "./soulseek": "./src/soulseek/index.ts",
     "./soulseek/types": "./src/soulseek/types.ts",
     "./soulseek/shim": "./src/soulseek/shim.ts",
-    "./soulseek/sdk": "./src/soulseek/sdk.ts"
+    "./soulseek/sdk": "./src/soulseek/sdk.ts",
+    "./flow": "./src/flow/index.ts",
+    "./flow/types": "./src/flow/types.ts",
+    "./flow/shim": "./src/flow/shim.ts",
+    "./flow/sdk": "./src/flow/sdk.ts"
   },
   "imports": {
     "@napplet/core": "jsr:@napplet/core@^0.46.0",

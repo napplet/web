@@ -24,6 +24,10 @@ export default defineConfig({
     'torrent/shim': 'src/torrent/shim.ts',
     'torrent/sdk': 'src/torrent/sdk.ts',
 
+    'flow/index': 'src/flow/index.ts',
+    'flow/types': 'src/flow/types.ts',
+    'flow/shim': 'src/flow/shim.ts',
+    'flow/sdk': 'src/flow/sdk.ts',
     'soulseek/index': 'src/soulseek/index.ts',
     'soulseek/types': 'src/soulseek/types.ts',
     'soulseek/shim': 'src/soulseek/shim.ts',
